@@ -3,10 +3,9 @@ import { supabaseAdmin, supabaseAdminConfigError } from './supabase.js';
 import { getWalletByUserId, logCreditUpdate, updateWalletCredits } from './credit-utils.js';
 import { getActiveAccess } from './access.js';
 import { settledSessionUsage } from '../server/session-usage.js';
-import morphlyTokenHandler from '../server/morphly-token.js';
+import viduHandler from '../server/vidu.js';
 
 const CREDITS_PER_SECOND = 2;
-const MORPHLY_API_KEY = process.env.MORPHLY_API_KEY;
 
 async function closeActiveSession(userId, activeSession) {
   try {
@@ -63,8 +62,9 @@ async function closeActiveSession(userId, activeSession) {
 }
 
 export default async function handler(req, res) {
-  if (req.query?.action === 'morphly-token') {
-    return morphlyTokenHandler(req, res, { morphlyApiKey: MORPHLY_API_KEY });
+  // Vercel function budget: live video shares this function (see vercel.json rewrite).
+  if (req.query?.action === 'vidu') {
+    return viduHandler(req, res);
   }
 
   res.setHeader("Access-Control-Allow-Origin", "*");

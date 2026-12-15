@@ -1,9 +1,12 @@
 export const LIVE_MODEL_STORAGE_KEY = 'callme.live-model';
 
-/** Exact session `model` values from https://morphly.fun/docs */
+/**
+ * Output quality for Vidu S3 real-time editing (model is always `vidu-s3`).
+ * Ids are kept from the previous provider so a saved choice still loads.
+ */
 export const LIVE_MODELS = {
-  m1: { id: 'm1' as const, label: 'M2.1', apiModel: 'M 2.1' },
-  m2: { id: 'm2' as const, label: 'M2.5', apiModel: 'M2.5' },
+  m1: { id: 'm1' as const, label: '720p', resolution: '720p' as const },
+  m2: { id: 'm2' as const, label: '1080p', resolution: '1080p' as const },
 };
 
 export type LiveModelId = keyof typeof LIVE_MODELS;

@@ -38,7 +38,7 @@ export const TIMEOUT_MESSAGE = 'The request timed out. Check your connection and
 export const CONNECTION_MESSAGE = 'Connection problem. Check your internet and try again.';
 
 const REQUEST_TIMEOUT_MS = 20_000;
-const PROVIDER_NAME = /supabase|morphly/i;
+const PROVIDER_NAME = /supabase|morphly|vidu/i;
 
 export interface PasswordResetError {
   message?: string;

@@ -1,0 +1,428 @@
+// Vidu S3 real-time editing — browser client.
+//
+// Flow (https://platform.vidu.com/vidu-stream/doc, S3 Editing → Real-time Edition):
+//   1. Server creates the live (POST /live/v1/streams) → live_id, client_secret, rtc, render_uid
+//   2. WebSocket wss://api.vidu.com/live/s_editing/realtime/{live_id}/stream
+//      → send conn_init (type 1), wait for conn_init_ack (type 2, success=true)
+//   3. Join the RTC room, publish the camera, show the video of `render_uid`
+//   4. Updates: type 19 (full prompt/images replacement) → result type 104
+//   5. End: hangup (type 5), leave RTC, close WebSocket
+//
+// The WebSocket logic is independent from the RTC SDK so it can be unit-tested.
+
+export const VIDU_WS_BASE = 'wss://api.vidu.com';
+
+export const MSG = {
+  CONN_INIT: 1,
+  CONN_INIT_ACK: 2,
+  HANGUP: 5,
+  SERVER_HANGUP: 6,
+  EDITING_UPDATE: 19,
+  EDITING_RESULT: 104,
+} as const;
+
+export interface ViduRtcCredentials {
+  provider: string | null;
+  app_id: string;
+  channel_id: string;
+  user_id: string;
+  token: string;
+  token_expire_at: number;
+}
+
+export interface ViduSessionCredentials {
+  live_id: string;
+  client_secret: string;
+  render_uid: string;
+  model: string | null;
+  resolution: string | null;
+  rtc: ViduRtcCredentials;
+}
+
+export interface ViduEditing {
+  prompt: string;
+  images?: string[];
+  enhance?: boolean;
+}
+
+export interface ViduEnvelope {
+  type: number;
+  live_id: string;
+  conn_id?: string;
+  seq_id: number;
+  payload: Record<string, unknown>;
+}
+
+type SocketEvent = { data?: unknown; code?: number };
+
+type SocketLike = {
+  readyState: number;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  addEventListener(type: 'open' | 'message' | 'close' | 'error', listener: (event: SocketEvent) => void): void;
+};
+
+export type SocketFactory = (url: string) => SocketLike;
+
+export function viduError(code: string, message = '', extra: Record<string, unknown> = {}) {
+  return Object.assign(new Error(message || code), { code, ...extra });
+}
+
+export function buildSocketUrl(liveId: string, connId: number, clientSecret: string, base = VIDU_WS_BASE) {
+  const params = new URLSearchParams({ conn_id: String(connId), client_secret: clientSecret });
+  return `${base}/live/s_editing/realtime/${encodeURIComponent(liveId)}/stream?${params}`;
+}
+
+export function envelope(type: number, liveId: string, connId: number, seqId: number, payload: Record<string, unknown>): ViduEnvelope {
+  return { type, live_id: liveId, conn_id: String(connId), seq_id: seqId, payload };
+}
+
+export function editingPayload(editing: ViduEditing) {
+  // Every update is a FULL replacement: resend the prompt and all images to keep.
+  return {
+    editing: {
+      prompt: editing.prompt,
+      images: (editing.images ?? []).slice(0, 2),
+      enhance: editing.enhance ?? true,
+    },
+  };
+}
+
+interface Pending {
+  resolve: () => void;
+  reject: (error: unknown) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+export interface ControlEvents {
+  /** The platform ended the session (type 6) or the connection could not be kept. */
+  onEnded?: (reason: string) => void;
+}
+
+const INIT_TIMEOUT_MS = 20_000;
+const UPDATE_TIMEOUT_MS = 20_000;
+const RECONNECT_GRACE_MS = 15_000;
+const NOT_READY_RETRIES = 5;
+
+/**
+ * Control channel: conn_init handshake, editing updates, hangup, reconnects.
+ * conn_id is a strictly increasing integer per (re)connection, as the docs require.
+ */
+export class ViduControlChannel {
+  private socket: SocketLike | null = null;
+  private connId = 0;
+  private seq = 1;
+  private pending = new Map<number, Pending>();
+  private closedByUs = false;
+  private ended = false;
+  private reconnectDeadline = 0;
+
+  private readonly creds: Pick<ViduSessionCredentials, 'live_id' | 'client_secret'>;
+  private readonly events: ControlEvents;
+  private readonly createSocket: SocketFactory;
+  private readonly wsBase: string;
+
+  constructor(
+    creds: Pick<ViduSessionCredentials, 'live_id' | 'client_secret'>,
+    events: ControlEvents = {},
+    createSocket: SocketFactory = (url) => new WebSocket(url) as unknown as SocketLike,
+    wsBase = VIDU_WS_BASE,
+  ) {
+    this.creds = creds;
+    this.events = events;
+    this.createSocket = createSocket;
+    this.wsBase = wsBase;
+  }
+
+  private nextSeq() {
+    this.seq += 1;
+    return this.seq;
+  }
+
+  /** Open + conn_init. Retries NOT_READY with backoff (the render side may still be warming up). */
+  async connect(): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await this.openOnce();
+        return;
+      } catch (error) {
+        const code = (error as { code?: string })?.code;
+        if (code === 'NOT_READY' && attempt < NOT_READY_RETRIES && !this.closedByUs) {
+          await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+          continue;
+        }
+        throw error;
+      }
+    }
+  }
+
+  private openOnce(): Promise<void> {
+    this.connId += 1;
+    const connId = this.connId;
+    const socket = this.createSocket(buildSocketUrl(this.creds.live_id, connId, this.creds.client_secret, this.wsBase));
+    this.socket = socket;
+    const initSeq = this.nextSeq();
+
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: unknown) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (error) {
+          try { socket.close(); } catch { /* already closed */ }
+          reject(error);
+        } else {
+          resolve();
+        }
+      };
+      const timer = setTimeout(() => finish(viduError('CONN_INIT_TIMEOUT')), INIT_TIMEOUT_MS);
+
+      socket.addEventListener('open', () => {
+        socket.send(JSON.stringify(envelope(MSG.CONN_INIT, this.creds.live_id, connId, initSeq, { conn_init: { version: 1 } })));
+      });
+      socket.addEventListener('message', (event) => {
+        const message = parseMessage(event.data);
+        if (!message) return;
+        if (!settled && message.type === MSG.CONN_INIT_ACK) {
+          const ack = (message.payload?.conn_init_ack ?? {}) as { success?: unknown; error_code?: unknown; error_msg?: unknown };
+          if (ack.success === true) finish();
+          else finish(viduError(typeof ack.error_code === 'string' && ack.error_code ? ack.error_code : 'LIVE_CONN_INIT_FAILED',
+            typeof ack.error_msg === 'string' ? ack.error_msg : ''));
+          return;
+        }
+        this.handleMessage(message);
+      });
+      socket.addEventListener('close', (event) => {
+        if (!settled) {
+          finish(viduError(event?.code === 4409 ? 'CONN_VERSION_STALE' : 'REALTIME_CONNECTION_FAILED'));
+          return;
+        }
+        if (socket === this.socket) void this.handleUnexpectedClose(event?.code);
+      });
+      socket.addEventListener('error', () => {
+        if (!settled) finish(viduError('REALTIME_CONNECTION_FAILED'));
+      });
+    });
+  }
+
+  private handleMessage(message: ViduEnvelope) {
+    if (message.type === MSG.EDITING_RESULT) {
+      const msg = (message.payload?.msg ?? {}) as { success?: unknown; code?: unknown; message?: unknown; source?: unknown };
+      const pending = this.pending.get(message.seq_id);
+      if (!pending) return;
+      this.pending.delete(message.seq_id);
+      clearTimeout(pending.timer);
+      if (msg.success === true) pending.resolve();
+      else pending.reject(viduError(typeof msg.code === 'string' && msg.code ? msg.code : 'EDITING_FAILED',
+        typeof msg.message === 'string' ? msg.message : ''));
+      return;
+    }
+    if (message.type === MSG.SERVER_HANGUP) {
+      const hangup = (message.payload?.hangup ?? {}) as { hangup_reason?: unknown };
+      this.end(typeof hangup.hangup_reason === 'string' ? hangup.hangup_reason : 'server_hangup');
+    }
+  }
+
+  private async handleUnexpectedClose(code?: number) {
+    if (this.closedByUs || this.ended) return;
+    // 4001: a newer connection replaced this one — never auto-reconnect.
+    if (code === 4001) {
+      this.end('CONN_REPLACED');
+      return;
+    }
+    // The platform keeps the live for a 15 s reconnection grace period.
+    if (!this.reconnectDeadline) this.reconnectDeadline = Date.now() + RECONNECT_GRACE_MS;
+    while (!this.closedByUs && !this.ended && Date.now() < this.reconnectDeadline) {
+      try {
+        await this.openOnce();
+        this.reconnectDeadline = 0;
+        return;
+      } catch (error) {
+        const errCode = (error as { code?: string })?.code;
+        if (errCode === 'LIVE_ENDED' || errCode === 'LIVE_CONN_INIT_FAILED') break;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+    this.end('SESSION_DISCONNECTED');
+  }
+
+  private end(reason: string) {
+    if (this.ended) return;
+    this.ended = true;
+    this.rejectAllPending(viduError('SESSION_ENDED', reason));
+    this.events.onEnded?.(reason);
+  }
+
+  private rejectAllPending(error: unknown) {
+    for (const [, pending] of this.pending) {
+      clearTimeout(pending.timer);
+      pending.reject(error);
+    }
+    this.pending.clear();
+  }
+
+  /** Type 19 update; resolves when the matching type 104 reports success. */
+  update(editing: ViduEditing): Promise<void> {
+    const socket = this.socket;
+    if (!socket || socket.readyState !== 1 || this.ended) return Promise.reject(viduError('SESSION_DISCONNECTED'));
+    const seq = this.nextSeq();
+    return new Promise<void>((resolve, reject) => {
+      // No automatic resend on timeout (the docs warn against it).
+      const timer = setTimeout(() => {
+        this.pending.delete(seq);
+        reject(viduError('EDITING_RESULT_TIMEOUT'));
+      }, UPDATE_TIMEOUT_MS);
+      this.pending.set(seq, { resolve, reject, timer });
+      socket.send(JSON.stringify(envelope(MSG.EDITING_UPDATE, this.creds.live_id, this.connId, seq, editingPayload(editing))));
+    });
+  }
+
+  /** Send hangup (type 5) and close. Safe to call more than once. */
+  hangup() {
+    const socket = this.socket;
+    this.closedByUs = true;
+    this.rejectAllPending(viduError('SESSION_ENDED', 'user_hangup'));
+    if (socket && socket.readyState === 1) {
+      try {
+        socket.send(JSON.stringify(envelope(MSG.HANGUP, this.creds.live_id, this.connId, this.nextSeq(), { hangup: { hangup_reason: 'user_hangup' } })));
+      } catch { /* closing anyway */ }
+    }
+    try { socket?.close(1000, 'user_hangup'); } catch { /* already closed */ }
+    this.socket = null;
+  }
+}
+
+export function parseMessage(data: unknown): ViduEnvelope | null {
+  if (typeof data !== 'string') return null;
+  try {
+    const value = JSON.parse(data);
+    if (!value || typeof value !== 'object' || typeof value.type !== 'number') return null;
+    return { payload: {}, ...value } as ViduEnvelope;
+  } catch {
+    return null;
+  }
+}
+
+// ── RTC media (Alibaba Cloud RTC, Vidu's default managed provider) ────────────
+
+export interface RtcMedia {
+  join(): Promise<void>;
+  leave(): Promise<void>;
+}
+
+export interface RtcOptions {
+  creds: ViduSessionCredentials;
+  output: HTMLVideoElement;
+  cameraDeviceId?: string;
+  width: number;
+  height: number;
+  frameRate: number;
+  onDisconnected?: (reason: string) => void;
+}
+
+export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> {
+  const { creds, output } = options;
+  if (creds.rtc.provider && creds.rtc.provider !== 'artc') {
+    throw viduError('RTC_PROVIDER_UNSUPPORTED', `Unsupported RTC provider: ${creds.rtc.provider}`);
+  }
+  const sdk = await import('aliyun-rtc-sdk').catch(() => { throw viduError('SDK_LOAD_FAILED'); });
+  const AliRtcEngine = sdk.default;
+  const engine = AliRtcEngine.getInstance();
+  let left = false;
+
+  const attachRender = (uid: string, videoTrack: number) => {
+    if (uid !== creds.render_uid) return; // Never show our own (unedited) stream.
+    if (videoTrack === sdk.AliRtcVideoTrack.AliRtcVideoTrackNo) {
+      engine.setRemoteViewConfig(null, uid, sdk.AliRtcVideoTrack.AliRtcVideoTrackCamera);
+      return;
+    }
+    engine.setRemoteViewConfig(output, uid, sdk.AliRtcVideoTrack.AliRtcVideoTrackCamera);
+  };
+
+  engine.on('remoteTrackAvailableNotify', (uid: string, _audio: unknown, videoTrack: number) => attachRender(uid, videoTrack));
+  engine.on('bye', (code: number) => { if (!left) options.onDisconnected?.(`RTC_BYE_${code}`); });
+  engine.on('connectionStatusChange', (status: number) => {
+    if (!left && status === sdk.AliRtcConnectionStatus.AliRtcConnectionStatusFailed) options.onDisconnected?.('RTC_CONNECTION_FAILED');
+  });
+  engine.on('authInfoWillExpire', () => { /* Sessions are shorter than the token lifetime. */ });
+
+  return {
+    async join() {
+      // Video only: no microphone, no remote audio.
+      engine.setDefaultSubscribeAllRemoteAudioStreams(false);
+      engine.subscribeAllRemoteAudioStreams(false);
+      await engine.publishLocalAudioStream(false);
+      await engine.setCameraCapturerConfiguration({
+        deviceId: options.cameraDeviceId || undefined,
+        width: options.width,
+        height: options.height,
+        frameRate: options.frameRate,
+      });
+      await engine.publishLocalVideoStream(true);
+      if (creds.rtc.token_expire_at && creds.rtc.token_expire_at * 1000 < Date.now()) {
+        throw viduError('RTC_TOKEN_EXPIRED');
+      }
+      try {
+        await engine.joinChannel({
+          appId: creds.rtc.app_id,
+          channelId: creds.rtc.channel_id,
+          userId: creds.rtc.user_id,
+          token: creds.rtc.token,
+          timestamp: creds.rtc.token_expire_at,
+        }, creds.rtc.user_id);
+      } catch (error) {
+        throw viduError('RTC_JOIN_FAILED', (error as Error)?.message ?? '');
+      }
+    },
+    async leave() {
+      if (left) return;
+      left = true;
+      try { await engine.stopPreview?.(); } catch { /* not previewing */ }
+      try { await engine.leaveChannel(); } catch { /* already left */ }
+      try { await engine.destroy(); } catch { /* already destroyed */ }
+    },
+  };
+}
+
+// ── Full session ──────────────────────────────────────────────────────────────
+
+export interface ViduLiveSession {
+  liveId: string;
+  update(editing: ViduEditing): Promise<void>;
+  disconnect(): Promise<void>;
+}
+
+export async function connectViduLive(options: RtcOptions & {
+  onEnded?: (reason: string) => void;
+  createMedia?: (options: RtcOptions) => Promise<RtcMedia>;
+  createSocket?: SocketFactory;
+}): Promise<ViduLiveSession> {
+  let disconnected = false;
+  let media: RtcMedia | null = null;
+  const ended = (reason: string) => {
+    if (disconnected) return;
+    options.onEnded?.(reason);
+  };
+  const control = new ViduControlChannel(options.creds, { onEnded: ended }, options.createSocket);
+  const disconnect = async () => {
+    if (disconnected) return;
+    disconnected = true;
+    // Order from the docs: hangup → stop capture / leave RTC → close WS.
+    control.hangup();
+    await media?.leave();
+  };
+  try {
+    await control.connect();
+    media = await (options.createMedia ?? createAliRtcMedia)({ ...options, onDisconnected: ended });
+    await media.join();
+  } catch (error) {
+    await disconnect();
+    throw error;
+  }
+  return {
+    liveId: options.creds.live_id,
+    update: (editing) => control.update(editing),
+    disconnect,
+  };
+}

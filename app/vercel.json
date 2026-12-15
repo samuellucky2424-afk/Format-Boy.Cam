@@ -1,12 +1,12 @@
 {
   "headers": [
-    { "source": "/api/morphly-token", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/api/vidu", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
     { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }] }
   ],
   "rewrites": [
     {
-      "source": "/api/morphly-token",
-      "destination": "/api/start-session?action=morphly-token"
+      "source": "/api/vidu",
+      "destination": "/api/start-session?action=vidu"
     },
     {
       "source": "/api/payment/crypto-submit",

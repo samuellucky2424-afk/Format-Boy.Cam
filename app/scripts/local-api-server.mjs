@@ -12,7 +12,7 @@ import { supabaseAdmin, supabaseAdminConfigError } from '../api/supabase.ts';
 import version from '../api/version.ts';
 import wallet from '../api/wallet.ts';
 import cryptoSubmit from '../server/crypto-submit.ts';
-import morphlyToken from '../server/morphly-token.ts';
+import vidu from '../server/vidu.ts';
 import paymentMethods from '../server/payment-methods.ts';
 
 const app = express();
@@ -30,7 +30,7 @@ mount('/api/auth/resolve-user', resolveUser);
 mount('/api/payment/crypto-submit', cryptoSubmit);
 mount('/api/payment-methods', paymentMethods);
 mount('/api/end-session', endSession);
-mount('/api/morphly-token', morphlyToken);
+mount('/api/vidu', vidu);
 mount('/api/payment/paystack-init', paystackInit);
 mount('/api/payment/paystack-verify', paystackVerify);
 mount('/api/payment/paystack-webhook', paystackWebhook);

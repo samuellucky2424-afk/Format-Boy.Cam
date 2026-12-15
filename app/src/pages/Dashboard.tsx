@@ -4,27 +4,25 @@ import { Upload, Play, Square, Zap, Monitor, Plus, Coins, Minus, X, Settings, Ey
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
-import { apiFetch, getApiUrl } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
 import { ROUTES } from '@/lib/routes';
 import { VirtualCameraService } from '@/services/VirtualCameraService';
 import { isFiniteNumber } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
-import { morphlySession, morphlyDiagnostic, morphlyErrorMessage } from '@/lib/morphly-session';
+import { liveSession, liveDiagnostic, liveErrorMessage } from '@/lib/live-session';
+import { connectViduLive, type ViduSessionCredentials } from '@/lib/vidu-live';
+import { editingFor, fileToDataUrl } from '@/lib/vidu-input';
 import { LIVE_MODELS, loadLiveModel, saveLiveModel, type LiveModelId } from '@/lib/live-models';
-import { applyMorphlyInput } from '@/lib/morphly-input';
 import { prepareReferenceImage } from '@/lib/reference-image';
-import { MORPHLY_MAX_SESSION_SECONDS } from '@/lib/morphly-duration';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 const PREVIEW_WINDOW_NAME = 'format-boy-preview';
 const PREVIEW_WINDOW_FEATURES = 'popup=yes,width=1280,height=720,minWidth=640,minHeight=360,resizable=yes,scrollbars=no';
-const MORPHLY_SDK_URL = 'https://morphly.fun/sdk/morphly.js';
-// Capture preferences; the selected model determines the actual output profile.
-const MORPHLY_REALTIME_WIDTH = 1280;
-const MORPHLY_REALTIME_HEIGHT = 720;
-const MORPHLY_REALTIME_FPS = 30;
-const MORPHLY_OUTPUT_RESOLUTION = '1080p';
-const MORPHLY_FIRST_FRAME_TIMEOUT_MS = 20_000;
+// Camera capture sent to Vidu S3; the selected quality sets the output resolution.
+const LIVE_CAPTURE_WIDTH = 1280;
+const LIVE_CAPTURE_HEIGHT = 720;
+const LIVE_CAPTURE_FPS = 30;
+const LIVE_FIRST_FRAME_TIMEOUT_MS = 30_000;
 
 function isVirtualCameraSource(device: MediaDeviceInfo) {
   const label = device.label.toLowerCase();
@@ -61,6 +59,16 @@ async function apiRequest<T>(endpoint: string, options?: RequestInit): Promise<T
   return response.json();
 }
 
+async function viduRequest<T>(op: 'create' | 'image' | 'status', userId: string, init?: RequestInit, query: Record<string, string> = {}): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw Object.assign(new Error(), { code: 'APP_LOGIN_REQUIRED', status: 401 });
+  const params = new URLSearchParams({ op, userId, ...query });
+  return apiRequest<T>(`/vidu?${params}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${session.access_token}`, ...init?.headers },
+  });
+}
+
 function emitElectronLog(level: 'log' | 'info' | 'warn' | 'error', message: string, data?: unknown) {
   try {
     if (typeof window !== 'undefined' && typeof window.require !== 'undefined') {
@@ -77,7 +85,7 @@ function Dashboard() {
   const { user } = useAuth();
   const { credits, access, setCredits, setSessionStatus } = useApp();
   const navigate = useNavigate();
-  const phase = useSyncExternalStore(morphlySession.subscribe, morphlySession.getSnapshot);
+  const phase = useSyncExternalStore(liveSession.subscribe, liveSession.getSnapshot);
   const isStreaming = phase === 'live';
   const isLoading = phase === 'starting';
   const isStopping = phase === 'stopping';
@@ -92,10 +100,11 @@ function Dashboard() {
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
   const [cameraDiscoveryMessage, setCameraDiscoveryMessage] = useState('Finding cameras...');
   const [liveModel, setLiveModel] = useState<LiveModelId>(() => loadLiveModel());
-  const prompt = 'Become the character in the reference image';
+  const uploadedUriRef = useRef<{ file: File; uri: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const webcamVideoRef = useRef<HTMLVideoElement>(null);
   const outputVideoRef = useRef<HTMLVideoElement>(null);
+  const liveSessionIdRef = useRef<string | null>(null);
   const webcamStreamRef = useRef<MediaStream | null>(null);
   const virtualCameraRef = useRef<VirtualCameraService | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -205,11 +214,11 @@ function Dashboard() {
     return () => {
       mountedRef.current = false;
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-      void morphlySession.stop().catch(() => {
+      void liveSession.stop().catch(() => {
         toast.error('Stop is pending. Return to the camera to Retry Stop.', {
-          id: 'morphly-stop-pending',
+          id: 'live-stop-pending',
           duration: Infinity,
-          action: { label: 'Retry Stop', onClick: () => { void morphlySession.stop().catch(() => {}); } },
+          action: { label: 'Retry Stop', onClick: () => { void liveSession.stop().catch(() => {}); } },
         });
       });
       webcamStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -351,9 +360,9 @@ function Dashboard() {
     try {
         const buildVideoConstraints = (): MediaTrackConstraints => {
           const videoConstraints: MediaTrackConstraints = {
-            width: { ideal: MORPHLY_REALTIME_WIDTH },
-            height: { ideal: MORPHLY_REALTIME_HEIGHT },
-            frameRate: { ideal: MORPHLY_REALTIME_FPS, max: MORPHLY_REALTIME_FPS }
+            width: { ideal: LIVE_CAPTURE_WIDTH },
+            height: { ideal: LIVE_CAPTURE_HEIGHT },
+            frameRate: { ideal: LIVE_CAPTURE_FPS, max: LIVE_CAPTURE_FPS }
           };
 
           if (selectedCameraId) {
@@ -373,11 +382,11 @@ function Dashboard() {
       const [videoTrack] = stream.getVideoTracks();
       if (videoTrack) {
         videoTrack.contentHint = 'motion';
-        emitElectronLog('info', '[Morphly] Camera input ready', videoTrack.getSettings());
+        emitElectronLog('info', '[Live] Camera input ready', videoTrack.getSettings());
       }
 
       webcamStreamRef.current = stream;
-      morphlySession.own(stream);
+      liveSession.own(stream);
       // Camera labels may have been hidden before this user-granted capture.
       void navigator.mediaDevices.enumerateDevices().then((devices) => {
         if (mountedRef.current) {
@@ -391,7 +400,7 @@ function Dashboard() {
       }
       if (outputVideoRef.current) {
         // Never expose the unprocessed camera through the visible output or
-        // virtual camera while Morphly is connecting.
+        // virtual camera while live video is connecting.
         outputVideoRef.current.pause();
         outputVideoRef.current.srcObject = null;
       }
@@ -413,111 +422,112 @@ function Dashboard() {
     }
   };
 
-  const connectToMorphly = async (stream: MediaStream, userId: string) => {
-    const attempt = morphlySession.attempt;
+  /** Upload once per chosen file; Vidu wants its own `ssupload:` URIs in `images`. */
+  const uploadReferenceImage = async (file: File, userId: string) => {
+    if (uploadedUriRef.current?.file === file) return uploadedUriRef.current.uri;
+    const { dataUrl, width, height } = await fileToDataUrl(file);
+    const { uri } = await viduRequest<{ uri: string }>('image', userId, {
+      method: 'POST',
+      body: JSON.stringify({ userId, image: dataUrl, width, height }),
+    });
+    uploadedUriRef.current = { file, uri };
+    return uri;
+  };
+
+  const connectToVidu = async (stream: MediaStream, userId: string) => {
+    const attempt = liveSession.attempt;
     const video = outputVideoRef.current;
     if (!video) throw Object.assign(new Error(), { code: 'VIDEO_PLAYBACK_FAILED' });
-    const { createMorphlyClient } = await import(/* @vite-ignore */ MORPHLY_SDK_URL)
-      .catch(() => { throw Object.assign(new Error(), { code: 'SDK_LOAD_FAILED' }); });
-    if (morphlySession.cancelled) return;
-    const client = createMorphlyClient({
-      tokenEndpoint: `${getApiUrl('/morphly-token')}?userId=${encodeURIComponent(userId)}`,
-      tokenEndpointHeaders: async () => {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw Object.assign(new Error(), { code: 'APP_LOGIN_REQUIRED', status: 401 });
-        return { Authorization: `Bearer ${session.access_token}` };
-      },
-    });
-    const initialImage = uploadedImageRef.current ?? undefined;
-    let connectionError: unknown;
     const startedAt = Date.now();
-    if (morphlySession.cancelled) return;
-    const session = await client.realtime.connect(stream, {
+
+    // 1. Reference image (if any) → Vidu upload URI, then create the live on our server.
+    const initialImage = uploadedImageRef.current;
+    const initialUri = initialImage ? await uploadReferenceImage(initialImage, userId) : null;
+    if (liveSession.cancelled) return;
+    const editing = editingFor(initialUri);
+    const creds = await viduRequest<ViduSessionCredentials>('create', userId, {
+      method: 'POST',
+      body: JSON.stringify({ userId, ...editing, resolution: LIVE_MODELS[liveModel].resolution }),
+    });
+    if (liveSession.cancelled) return;
+    liveSessionIdRef.current = creds.live_id;
+
+    // 2+3. Control WebSocket, then RTC. The RTC SDK opens the camera itself,
+    // so release our permission/preview capture first to free the device.
+    const cameraDeviceId = stream.getVideoTracks()[0]?.getSettings().deviceId || selectedCameraId;
+    stream.getTracks().forEach((track) => track.stop());
+    if (webcamVideoRef.current) webcamVideoRef.current.srcObject = null;
+    const session = await connectViduLive({
+      creds,
       output: video,
-      model: LIVE_MODELS[liveModel].apiModel,
-      prompt: liveModel === 'm2' ? undefined : prompt,
-      image: initialImage,
-      editingType: liveModel === 'm2' ? 'subject_replacement' : undefined,
-      audio: false,
-      enhancePrompt: true,
-      resolution: MORPHLY_OUTPUT_RESOLUTION,
-      maxSessionSeconds: MORPHLY_MAX_SESSION_SECONDS,
-      onStateChange: (state: string) => {
-        if (attempt !== morphlySession.attempt || morphlySession.cancelled) return;
-        if (state === 'disconnected' || state === 'failed') {
-          const error = connectionError ?? { code: 'SESSION_DISCONNECTED' };
-          emitElectronLog('warn', '[Morphly] Connection ended', {
-            ...morphlyDiagnostic(error), state, model: LIVE_MODELS[liveModel].label,
-            elapsedSeconds: Math.floor((Date.now() - startedAt) / 1000),
-          });
-          if (mountedRef.current) toast.error(morphlyErrorMessage(error));
-          // SDK also stops on expiry/disconnection. Await that same stop object.
-          void handleStop(false);
+      cameraDeviceId,
+      width: LIVE_CAPTURE_WIDTH,
+      height: LIVE_CAPTURE_HEIGHT,
+      frameRate: LIVE_CAPTURE_FPS,
+      onEnded: (reason) => {
+        if (attempt !== liveSession.attempt || liveSession.cancelled) return;
+        emitElectronLog('warn', '[Live] Session ended by provider', {
+          reason, elapsedSeconds: Math.floor((Date.now() - startedAt) / 1000),
+        });
+        if (mountedRef.current) {
+          toast.error(liveErrorMessage({ code: reason === 'audit_violation' ? 'audit_violation' : 'SESSION_ENDED' }));
         }
-      },
-      onError: (error: unknown) => {
-        if (attempt !== morphlySession.attempt) return;
-        connectionError = error;
-        emitElectronLog('error', '[Morphly]', morphlyDiagnostic(error));
+        void handleStop(false);
       },
     });
-    morphlySession.attach(session);
-    // M 2.1 applies a reference image with session.set({ prompt, image }) after
-    // the room exists. M2.5 already sent image_url on the token request.
-    // The file may have changed while camera capture or connection was pending.
-    let appliedImage: File | null = liveModel === 'm2' ? initialImage ?? null : null;
-    const applyCurrentImage = async () => {
-      while (!morphlySession.cancelled && uploadedImageRef.current && uploadedImageRef.current !== appliedImage) {
-        const image = uploadedImageRef.current;
-        await applyMorphlyInput(session, liveModel, prompt, image);
-        appliedImage = image;
-      }
-    };
-    await applyCurrentImage();
-    session.on('balance', (value: unknown) => {
-      if (attempt !== morphlySession.attempt) return;
-      morphlySession.updateBalance(value);
-    });
-    session.on('lowCredit', () => {
-      if (attempt !== morphlySession.attempt) return;
-      if (mountedRef.current) toast.warning('Live session credits are running low.');
-    });
-    session.on('creditsExhausted', () => {
-      if (attempt !== morphlySession.attempt || morphlySession.cancelled) return;
-      if (mountedRef.current) toast.error('Live session credits are exhausted. Stopping the session.');
-      void handleStop(false);
-    });
-    if (morphlySession.cancelled) return;
-    // The SDK attaches and plays the actual output. Dark video is valid video.
-    // Start the frame deadline only AFTER SDK connection/session creation.
+    liveSession.attach(session);
+    if (liveSession.cancelled) return;
+
+    // 4. Wait for the first edited frame from render_uid.
     await new Promise<void>((resolve, reject) => {
-      const startedAt = Date.now();
+      const waitStarted = Date.now();
       const timer = window.setInterval(() => {
-        if (morphlySession.cancelled) {
+        if (liveSession.cancelled) {
           window.clearInterval(timer);
           resolve();
         } else if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
           window.clearInterval(timer);
           resolve();
-        } else if (Date.now() - startedAt >= MORPHLY_FIRST_FRAME_TIMEOUT_MS) {
+        } else if (Date.now() - waitStarted >= LIVE_FIRST_FRAME_TIMEOUT_MS) {
           window.clearInterval(timer);
           reject(Object.assign(new Error(), { code: 'OUTPUT_TIMEOUT' }));
         }
       }, 100);
     });
-    if (morphlySession.cancelled) return;
-    // The first output frame means the room has joined. Re-send an M 2.1 image
-    // here: a set() issued before join is dropped and the camera stays unchanged.
-    if (liveModel !== 'm2') appliedImage = null;
-    await applyCurrentImage();
-    if (!morphlySession.cancelled) startVirtualCamera(video);
+    if (liveSession.cancelled) return;
+    void video.play().catch(() => {});
+
+    // An image chosen while connecting is applied now (full replacement update).
+    const latest = uploadedImageRef.current;
+    if (latest && latest !== initialImage) {
+      await session.update(editingFor(await uploadReferenceImage(latest, userId)));
+    }
+    if (!liveSession.cancelled) startVirtualCamera(video);
+  };
+
+  /** Provider-side usage, logged for support after a session ends. */
+  const logProviderUsage = async (userId: string, liveId: string) => {
+    for (let i = 0; i < 5; i++) {
+      try {
+        const status = await viduRequest<{ status: string | null; close_reason: string | null; billed_seconds: number | null; credits_cost: number | null; trace_id: string | null }>(
+          'status', userId, { cache: 'no-store' }, { liveId },
+        );
+        if (status.status === 'ended' || i === 4) {
+          emitElectronLog('info', '[Live] Provider usage', status);
+          return;
+        }
+      } catch {
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
   };
 
   const pollSessionStatus = async (userId: string, sessionId: string, attempt: number) => {
     try {
       const params = new URLSearchParams({ userId, sessionId });
       const response = await apiRequest<{ credits?: number; secondsUsed: number; creditsUsed?: number; remainingCredits?: number; shouldStop: boolean; forceEnd?: boolean }>(`/session-status?${params}`, { cache: 'no-store' });
-      if (attempt !== morphlySession.attempt || morphlySession.cancelled) return;
+      if (attempt !== liveSession.attempt || liveSession.cancelled) return;
       const latestCredits = isFiniteNumber(response.remainingCredits)
         ? response.remainingCredits
         : isFiniteNumber(response.credits)
@@ -546,15 +556,11 @@ function Dashboard() {
       toast.error('Please sign in before starting a session.');
       return;
     }
-    if (liveModel === 'm2' && !uploadedImage) {
-      toast.error('M2.5 needs an uploaded reference image before you start.');
-      return;
-    }
-    if (!morphlySession.begin()) return; // Synchronous guard against double clicks.
+    if (!liveSession.begin()) return; // Synchronous guard against double clicks.
     let live = false;
     try {
       const stream = await startWebcam();
-      if (!stream || morphlySession.cancelled) return;
+      if (!stream || liveSession.cancelled) return;
       const sessionResponse = await apiRequest<{ allowed: boolean; error?: string; credits?: number; sessionId: string }>('/start-session', {
         method: 'POST',
         body: JSON.stringify({ userId: user.id }),
@@ -564,20 +570,20 @@ function Dashboard() {
           code: 'APP_SESSION_REJECTED',
         });
       }
-      morphlySession.onCleanup(async () => {
+      liveSession.onCleanup(async () => {
         const response = await apiRequest<{ remainingCredits?: number }>('/end-session', {
           method: 'POST', body: JSON.stringify({ userId: user.id }),
         });
         if (isFiniteNumber(response.remainingCredits)) setCredits(response.remainingCredits);
       });
       if (isFiniteNumber(sessionResponse.credits)) setCredits(sessionResponse.credits);
-      if (morphlySession.cancelled) return;
-      await connectToMorphly(stream, user.id);
-      if (morphlySession.cancelled) return;
+      if (liveSession.cancelled) return;
+      await connectToVidu(stream, user.id);
+      if (liveSession.cancelled) return;
       live = true;
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       // The first output frame starts app-wallet billing.
-      const attempt = morphlySession.attempt;
+      const attempt = liveSession.attempt;
       const userId = user.id;
       let polling = false;
       const poll = async () => {
@@ -591,16 +597,16 @@ function Dashboard() {
       };
       pollIntervalRef.current = setInterval(() => { void poll(); }, POLLING_INTERVAL);
       void poll();
-      toast.success(`Connected with ${LIVE_MODELS[liveModel].label}`);
+      toast.success(`Live at ${LIVE_MODELS[liveModel].label}`);
     } catch (error) {
-      const message = morphlyErrorMessage(error);
-      emitElectronLog('error', '[Morphly] Start failed', morphlyDiagnostic(error));
+      const message = liveErrorMessage(error);
+      emitElectronLog('error', '[Live] Start failed', liveDiagnostic(error));
       if (mountedRef.current) {
         toast.error(message);
       }
     } finally {
-      morphlySession.finishStart(live);
-      if (!live || morphlySession.cancelled) await handleStop(false);
+      liveSession.finishStart(live);
+      if (!live || liveSession.cancelled) await handleStop(false);
     }
   };
 
@@ -611,30 +617,34 @@ function Dashboard() {
     }
     stopVirtualCamera();
     stopWebcam();
+    const endedLiveId = liveSessionIdRef.current;
     try {
-      await morphlySession.stop();
-      toast.dismiss('morphly-stop-pending');
+      await liveSession.stop();
+      toast.dismiss('live-stop-pending');
+      liveSessionIdRef.current = null;
+      if (endedLiveId && user?.id) void logProviderUsage(user.id, endedLiveId);
       if (outputVideoRef.current) outputVideoRef.current.srcObject = null;
       if (mountedRef.current && showToast) {
-        toast.info('Session stopped; settlement may still be pending.');
+        toast.info('Session stopped.');
       }
     } catch (error) {
       if (mountedRef.current) {
-        toast.error(morphlyErrorMessage(error));
+        toast.error(liveErrorMessage(error));
       }
     }
   }
 
   const applyTransformation = async (image: File) => {
-    if (!morphlySession.session) return;
-    
+    const session = liveSession.session;
+    if (!session || !user?.id) return;
     try {
       toast.info('Applying reference image...');
-      await applyMorphlyInput(morphlySession.session, liveModel, prompt, image);
-      toast.success('Reference image sent.');
+      const uri = await uploadReferenceImage(image, user.id);
+      await session.update(editingFor(uri));
+      toast.success('Reference image applied.');
     } catch (err) {
-      emitElectronLog('error', '[Morphly] Image update failed', morphlyDiagnostic(err));
-      toast.error('Failed to update stream with image');
+      emitElectronLog('error', '[Live] Image update failed', liveDiagnostic(err));
+      toast.error(liveErrorMessage(err));
     }
   };
 
@@ -654,8 +664,8 @@ function Dashboard() {
         uploadedImageRef.current = null;
         setUploadedImage(null);
       }
-      emitElectronLog('error', '[Session] Reference image rejected', morphlyDiagnostic(error));
-      toast.error(morphlyErrorMessage(error));
+      emitElectronLog('error', '[Session] Reference image rejected', liveDiagnostic(error));
+      toast.error(liveErrorMessage(error));
       return;
     }
     if (selection !== imageSelectionRef.current) return;
@@ -663,7 +673,7 @@ function Dashboard() {
     setUploadedImage(prepared);
     // Apply while connecting as well as while live. Phase is still "starting"
     // during the first-frame wait, after the post-connect send has finished.
-    if (morphlySession.session) {
+    if (liveSession.session) {
       await applyTransformation(prepared);
     } else {
       toast.success(isLoading ? 'Image selected. It will be applied when connected.' : 'Image selected. Click Start to begin streaming.');
@@ -789,12 +799,12 @@ function Dashboard() {
             </div>
 
             <label className="btn-white ml-1 flex h-[34px] shrink-0 items-center rounded-lg px-2">
-              <span className="sr-only">Model</span>
+              <span className="sr-only">Quality</span>
               <select
-                aria-label="Model"
+                aria-label="Output quality"
                 value={liveModel}
                 disabled={phase !== 'idle'}
-                title={phase === 'idle' ? 'Choose M2.1 or M2.5' : 'Stop the session to change model'}
+                title={phase === 'idle' ? 'Choose output quality' : 'Stop the session to change quality'}
                 onChange={(event) => {
                   const next: LiveModelId = event.target.value === 'm2' ? 'm2' : 'm1';
                   setLiveModel(next);
