@@ -71,33 +71,33 @@ function Wallet() {
     <div className="max-w-[800px]">
       <div className="mb-8 flex items-start justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2 tracking-tight">Credits</h1>
-          <p className="text-sm text-[#a1a1aa]">Manage your credits, estimate stream time, and review transactions</p>
+          <h1 className="text-3xl font-bold text-fg mb-2 tracking-tight">Credits</h1>
+          <p className="text-sm text-fg-3">Manage your credits, estimate stream time, and review transactions</p>
         </div>
         <Button
           onClick={logout}
           variant="ghost"
-          className="flex items-center gap-2 text-[#71717a] hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-xl transition-all px-4 h-10"
+          className="flex items-center gap-2 text-fg-4 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-xl transition-all px-4 h-10"
         >
           <LogOut className="w-4 h-4" />
           <span className="text-sm font-medium">Logout</span>
         </Button>
       </div>
 
-      <Card className="bg-gradient-to-br from-[#131316] to-[#0f0f10] border-[#1f1f23] overflow-hidden rounded-2xl shadow-2xl shadow-black/20 mb-6">
-        <CardHeader className="pb-4 border-b border-[#1f1f23]">
-          <CardTitle className="text-sm font-medium text-[#71717a]">Available Credits</CardTitle>
+      <Card className="glass border-line/10 overflow-hidden rounded-2xl shadow-2xl shadow-black/20 mb-6">
+        <CardHeader className="pb-4 border-b border-line/10">
+          <CardTitle className="text-sm font-medium text-fg-4">Available Credits</CardTitle>
         </CardHeader>
         <CardContent className="p-6">
-          <p className="text-4xl font-semibold text-white mb-6 animate-pulse">
-            {Math.round(credits).toLocaleString()} <span className="text-xl text-[#71717a]">Credits</span>
+          <p className="text-4xl font-semibold text-fg mb-6 animate-pulse">
+            {Math.round(credits).toLocaleString()} <span className="text-xl text-fg-4">Credits</span>
           </p>
-          <p className="text-sm text-[#71717a] mb-6">
+          <p className="text-sm text-fg-4 mb-6">
             Estimated remaining stream time: {Math.floor(remainingSeconds / 60)}m {remainingSeconds % 60}s
           </p>
           <Button
             onClick={() => setShowFundModal(!showFundModal)}
-            className="h-11 px-6 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02]"
+            className="h-11 px-6 btn-white font-semibold rounded-xl transition-all hover:scale-[1.02]"
             id="fund-wallet-btn"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -107,14 +107,14 @@ function Wallet() {
       </Card>
 
       {showFundModal && (
-        <Card className="bg-gradient-to-br from-[#131316] to-[#0f0f10] border-[#1f1f23] overflow-hidden rounded-2xl shadow-2xl shadow-black/20 mb-6 animate-in slide-in-from-top-2 duration-200">
-          <CardHeader className="pb-4 border-b border-[#1f1f23]">
-            <CardTitle className="text-sm font-medium text-[#71717a]">Choose a plan</CardTitle>
+        <Card className="glass border-line/10 overflow-hidden rounded-2xl shadow-2xl shadow-black/20 mb-6 animate-in slide-in-from-top-2 duration-200">
+          <CardHeader className="pb-4 border-b border-line/10">
+            <CardTitle className="text-sm font-medium text-fg-4">Choose a plan</CardTitle>
           </CardHeader>
           <CardContent className="p-6">
-            <label className="block text-xs font-medium text-[#a1a1aa] mb-3">Select a plan</label>
+            <label className="block text-xs font-medium text-fg-3 mb-3">Select a plan</label>
             {loadingPlans ? (
-              <div className="text-center py-4 text-[#71717a]">Loading packages...</div>
+              <div className="text-center py-4 text-fg-4">Loading packages...</div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
                 {plans.map((plan) => (
@@ -122,17 +122,17 @@ function Wallet() {
                     key={plan.id}
                     onClick={() => setSelectedPlan(plan)}
                     className={`p-4 rounded-xl border text-left transition-all duration-150 ${
-                      selectedPlan?.id === plan.id
-                        ? 'bg-blue-600/15 border-blue-500 ring-2 ring-blue-500/40 shadow-lg shadow-blue-500/10'
-                        : 'bg-[#1a1a1f] border-[#27272a] text-white hover:border-[#3f3f46] hover:bg-[#222]'
-                    }`}
+ selectedPlan?.id === plan.id
+ ? 'bg-blue-600/15 border-blue-500 ring-2 ring-blue-500/40 shadow-lg shadow-blue-500/10'
+ : 'bg-glass/60 border-line/10 hover:border-line/15 hover:bg-glass/60'
+ }`}
                   >
                     <div className="flex flex-col">
-                      <span className={`text-lg font-bold ${selectedPlan?.id === plan.id ? 'text-blue-400' : 'text-white'}`}>
+                      <span className={`text-lg font-bold ${selectedPlan?.id === plan.id ? 'text-blue-400' : 'text-fg'}`}>
                         {plan.name}
                       </span>
-                      <span className="text-sm text-[#a1a1aa] mt-1">{accessLabel(plan.durationDays, plan.planCode)}</span>
-                      <span className="text-sm text-white mt-2">{formatPlanPrice(plan)}</span>
+                      <span className="text-sm text-fg-3 mt-1">{accessLabel(plan.durationDays, plan.planCode)}</span>
+                      <span className="text-sm text-fg mt-2">{formatPlanPrice(plan)}</span>
                     </div>
                   </button>
                 ))}
@@ -142,27 +142,27 @@ function Wallet() {
             <Button
               onClick={handleFundWallet}
               disabled={!selectedPlan}
-              className="w-full h-12 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all hover:scale-[1.01] disabled:opacity-50 disabled:hover:scale-100"
+              className="w-full h-12 btn-white font-bold rounded-xl transition-all hover:scale-[1.01] disabled:opacity-50 disabled:hover:scale-100"
               id="proceed-payment-btn"
             >
               <ExternalLink className="w-4 h-4 mr-2" />
               Pay {selectedPlan ? formatPlanPrice(selectedPlan) : 'Now'}
             </Button>
 
-            <p className="text-xs text-[#52525b] text-center mt-3">
+            <p className="text-xs text-fg-4/70 text-center mt-3">
               Choose from the active payment methods configured by the administrator
             </p>
           </CardContent>
         </Card>
       )}
 
-      <Card className="bg-gradient-to-br from-[#131316] to-[#0f0f10] border-[#1f1f23] overflow-hidden rounded-2xl shadow-2xl shadow-black/20">
-        <CardHeader className="pb-4 border-b border-[#1f1f23]">
-          <CardTitle className="text-sm font-medium text-[#71717a]">Transaction History</CardTitle>
+      <Card className="glass border-line/10 overflow-hidden rounded-2xl shadow-2xl shadow-black/20">
+        <CardHeader className="pb-4 border-b border-line/10">
+          <CardTitle className="text-sm font-medium text-fg-4">Transaction History</CardTitle>
         </CardHeader>
         <CardContent>
           {transactions.length === 0 ? (
-            <div className="text-center py-8 text-[#71717a]">No transactions found.</div>
+            <div className="text-center py-8 text-fg-4">No transactions found.</div>
           ) : (
             <div className="space-y-4 pt-4">
               {transactions.map((tx, index) => (
@@ -177,10 +177,10 @@ function Wallet() {
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-white">
+                        <p className="text-sm font-medium text-fg">
                           {tx.description || (tx.type === 'credit' ? 'Credits purchased' : 'Stream usage')}
                         </p>
-                        <p className="text-xs text-[#71717a]">{new Date(tx.timestamp).toLocaleString()}</p>
+                        <p className="text-xs text-fg-4">{new Date(tx.timestamp).toLocaleString()}</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -189,10 +189,10 @@ function Wallet() {
                           ? `${tx.type === 'debit' ? '-' : '+'}${tx.credits.toLocaleString()} Credits`
                           : 'Credits unavailable'}
                       </p>
-                      <p className="text-xs text-[#71717a]">Completed</p>
+                      <p className="text-xs text-fg-4">Completed</p>
                     </div>
                   </div>
-                  {index < transactions.length - 1 && <Separator className="bg-[#27272a]" />}
+                  {index < transactions.length - 1 && <Separator className="bg-glass-2/[0.08]" />}
                 </div>
               ))}
             </div>

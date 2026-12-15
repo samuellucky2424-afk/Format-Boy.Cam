@@ -12,6 +12,7 @@ import { isFiniteNumber } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import { CryptoPaymentModal } from '@/components/CryptoPaymentModal';
 import { accessLabel, formatPlanPrice, type AccessPlanView } from '@/lib/access-plans';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 function Subscription() {
   const navigate = useNavigate();
@@ -79,13 +80,14 @@ function Subscription() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0f10] p-6 lg:p-12 flex flex-col items-center">
+    <div className="min-h-screen bg-transparent p-6 lg:p-12 flex flex-col items-center">
+      <ThemeToggle className="fixed top-5 right-5 z-50" />
       <div className="w-full max-w-[1400px] pb-32">
         <div className="mb-8 flex items-center justify-between gap-3">
           <Button
             variant="ghost"
             onClick={() => navigate(-1)}
-            className="text-[#a1a1aa] hover:text-white"
+            className="text-fg-3 hover:text-fg"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back
@@ -96,7 +98,7 @@ function Subscription() {
             variant="ghost"
             onClick={handleAuthAction}
             disabled={authLoading}
-            className="border border-[#27272a] text-[#a1a1aa] hover:text-white hover:bg-[#18181b]"
+            className="border border-line/10 text-fg-3 hover:text-fg hover:bg-glass/60"
           >
             {authLoading ? (
               <>
@@ -118,8 +120,8 @@ function Subscription() {
         </div>
 
         <div className="mb-12">
-          <h1 className="text-3xl font-bold text-white mb-2 tracking-tight">Choose a plan</h1>
-          <p className="text-sm text-[#a1a1aa]">
+          <h1 className="text-3xl font-bold text-fg mb-2 tracking-tight">Choose a plan</h1>
+          <p className="text-sm text-fg-3">
             {user
               ? `Signed in as ${user.email}. Pick how long you want access.`
               : 'Pick how long you want access.'}
@@ -127,10 +129,10 @@ function Subscription() {
         </div>
 
         <div className="mb-8">
-          <label className="block text-sm font-medium text-[#a1a1aa] mb-3">Plans</label>
+          <label className="block text-sm font-medium text-fg-3 mb-3">Plans</label>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {loadingPlans ? (
-              <div className="col-span-full text-center py-8 text-[#71717a]">Loading plans...</div>
+              <div className="col-span-full text-center py-8 text-fg-4">Loading plans...</div>
             ) : (
               plans.map((plan) => {
                 const isSelected = selectedPlan?.id === plan.id;
@@ -142,24 +144,24 @@ function Subscription() {
                     className={`p-5 rounded-xl border text-left transition-all duration-200 ${
                       isSelected
                         ? 'bg-gradient-to-br from-blue-600/15 via-blue-600/5 to-transparent border-blue-500 shadow-xl shadow-blue-500/20 ring-2 ring-blue-500/50'
-                        : 'bg-gradient-to-br from-[#131316] to-[#0f0f10] border-[#27272a] hover:border-[#3f3f46] hover:bg-[#1a1a1f]'
+                        : 'glass border-line/10 hover:border-line/15 hover:bg-glass/60'
                     }`}
                   >
                     <div className="flex items-center gap-3 mb-3">
                        <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                          isSelected ? 'bg-blue-500/20' : 'bg-[#27272a]'
+                          isSelected ? 'bg-blue-500/20' : 'bg-glass-2/[0.08]'
                         }`}
                       >
-                        <CalendarClock className={`w-5 h-5 ${isSelected ? 'text-blue-400' : 'text-[#71717a]'}`} />
+                        <CalendarClock className={`w-5 h-5 ${isSelected ? 'text-blue-400' : 'text-fg-4'}`} />
                       </div>
                       <div>
-                        <span className="text-lg font-bold text-white leading-tight block">{plan.name}</span>
-                        <span className="text-xs text-[#71717a] block mt-0.5">{accessLabel(plan.durationDays, plan.planCode)}</span>
+                        <span className="text-lg font-bold text-fg leading-tight block">{plan.name}</span>
+                        <span className="text-xs text-fg-4 block mt-0.5">{accessLabel(plan.durationDays, plan.planCode)}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 mt-4">
-                       <span className="text-2xl font-bold text-white">
+                       <span className="text-2xl font-bold text-fg">
                          {formatPlanPrice(plan)}
                        </span>
                     </div>
@@ -170,9 +172,9 @@ function Subscription() {
           </div>
         </div>
 
-        <div className="bg-[#131316] border border-[#27272a] rounded-xl p-5 mb-8">
-          <h3 className="text-sm font-semibold text-white mb-2">How access works</h3>
-          <ul className="text-sm text-[#a1a1aa] space-y-1">
+        <div className="bg-glass/60 border border-line/10 rounded-xl p-5 mb-8">
+          <h3 className="text-sm font-semibold text-fg mb-2">How access works</h3>
+          <ul className="text-sm text-fg-3 space-y-1">
             <li>- $100 gives 14 days of access</li>
             <li>- $250 gives 30 days of access</li>
             <li>- $500 does not expire</li>
@@ -182,19 +184,19 @@ function Subscription() {
       </div>
 
       {selectedPlan && (
-        <div className="fixed bottom-0 left-0 w-full bg-[#0f0f10]/90 backdrop-blur-md border-t border-[#27272a] p-4 flex justify-between items-center z-50 animate-in slide-in-from-bottom shadow-2xl">
+        <div className="fixed bottom-0 left-0 w-full bg-glass/90 backdrop-blur-md border-t border-line/10 p-4 flex justify-between items-center z-50 animate-in slide-in-from-bottom shadow-2xl">
           <div className="max-w-[1400px] mx-auto w-full flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-sm text-[#a1a1aa] font-medium">Selected Plan</span>
-              <span className="text-xl font-bold text-white tracking-tight">
+              <span className="text-sm text-fg-3 font-medium">Selected Plan</span>
+              <span className="text-xl font-bold text-fg tracking-tight">
                 {selectedPlan.name} <span className="text-blue-500 font-normal mx-1">/</span> {formatPlanPrice(selectedPlan)}
               </span>
-              <span className="text-xs text-[#71717a] mt-1">{accessLabel(selectedPlan.durationDays, selectedPlan.planCode)}</span>
+              <span className="text-xs text-fg-4 mt-1">{accessLabel(selectedPlan.durationDays, selectedPlan.planCode)}</span>
             </div>
             <Button
               onClick={handleProceedToPayment}
               disabled={isProcessing}
-              className="h-12 px-8 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 hover:scale-105 transition-all"
+              className="h-12 px-8 btn-white font-bold rounded-xl hover:scale-105 transition-all"
             >
               {isProcessing ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : 'Pay Now'}
               {!isProcessing && <ArrowRight className="w-5 h-5 ml-2" />}

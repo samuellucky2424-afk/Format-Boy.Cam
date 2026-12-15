@@ -29,7 +29,7 @@ interface ForgotPasswordProps {
   onBack: (email: string) => void;
 }
 
-const fieldClassName = 'h-11 bg-[#27272a] border-[#3f3f46] text-white placeholder:text-[#71717a]';
+const fieldClassName = 'h-11 bg-glass-2/[0.08] border-line/15 text-fg placeholder:text-fg-4';
 
 function ForgotPassword({ initialEmail, onBack }: ForgotPasswordProps) {
   const { login, clearError } = useAuth();
@@ -151,10 +151,10 @@ function ForgotPassword({ initialEmail, onBack }: ForgotPasswordProps) {
   return (
     <>
       <CardHeader className="pb-6">
-        <CardTitle className="text-xl font-semibold text-white text-center">
+        <CardTitle className="text-xl font-semibold text-fg text-center">
           {step === 'password' ? 'Choose a new password' : step === 'code' ? 'Enter your code' : 'Reset your password'}
         </CardTitle>
-        <p className="text-sm text-[#a1a1aa] text-center break-words">
+        <p className="text-sm text-fg-3 text-center break-words">
           {step === 'email' && 'Enter your email. If an account exists, we will send a 6-digit code.'}
           {step === 'code' && accountNeutralMessage(email)}
           {step === 'password' && `Use at least ${PASSWORD_MIN_LENGTH} characters.`}
@@ -164,7 +164,7 @@ function ForgotPassword({ initialEmail, onBack }: ForgotPasswordProps) {
         {step === 'email' && (
           <form onSubmit={handleSend} className="space-y-4">
             <div className="space-y-2">
-              <label htmlFor="reset-email" className="text-sm font-medium text-[#a1a1aa]">
+              <label htmlFor="reset-email" className="text-sm font-medium text-fg-3">
                 Email
               </label>
               <Input
@@ -187,7 +187,7 @@ function ForgotPassword({ initialEmail, onBack }: ForgotPasswordProps) {
             <Button
               type="submit"
               disabled={busy || cooldown > 0}
-              className="w-full h-11 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-medium disabled:opacity-50"
+              className="w-full h-11 btn-white font-medium disabled:opacity-50"
             >
               {pending === 'send' ? (
                 <LoadingLabel label="Sending code..." />
@@ -211,7 +211,7 @@ function ForgotPassword({ initialEmail, onBack }: ForgotPasswordProps) {
         {step === 'code' && (
           <form onSubmit={handleVerify} className="space-y-4">
             <div className="space-y-2">
-              <label htmlFor="reset-code" className="text-sm font-medium text-[#a1a1aa]">
+              <label htmlFor="reset-code" className="text-sm font-medium text-fg-3">
                 6-digit code
               </label>
               <Input
@@ -234,7 +234,7 @@ function ForgotPassword({ initialEmail, onBack }: ForgotPasswordProps) {
             <Button
               type="submit"
               disabled={busy}
-              className="w-full h-11 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-medium disabled:opacity-50"
+              className="w-full h-11 btn-white font-medium disabled:opacity-50"
             >
               {pending === 'verify' ? <LoadingLabel label="Checking code..." /> : 'Verify code'}
             </Button>
@@ -281,7 +281,7 @@ function ForgotPassword({ initialEmail, onBack }: ForgotPasswordProps) {
             <Button
               type="submit"
               disabled={busy}
-              className="w-full h-11 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-medium disabled:opacity-50"
+              className="w-full h-11 btn-white font-medium disabled:opacity-50"
             >
               {pending === 'update' ? <LoadingLabel label="Updating password..." /> : 'Update password'}
             </Button>
@@ -320,7 +320,7 @@ function TextButton({
 }: ComponentProps<'button'>) {
   return (
     <button
-      className={`text-sm text-[#2563eb] hover:text-[#3b82f6] font-medium disabled:text-[#52525b] disabled:hover:text-[#52525b] ${className || ''}`}
+      className={`text-sm text-[#2563eb] hover:text-[#3b82f6] font-medium disabled:text-fg-4/70 disabled:hover:text-fg-4/70 ${className || ''}`}
       {...props}
     />
   );
@@ -347,7 +347,7 @@ function PasswordField({
 }) {
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="text-sm font-medium text-[#a1a1aa]">
+      <label htmlFor={id} className="text-sm font-medium text-fg-3">
         {label}
       </label>
       <div className="relative">
@@ -367,7 +367,7 @@ function PasswordField({
         <button
           type="button"
           onClick={onToggle}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#71717a] hover:text-white transition-colors"
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-4 hover:text-fg transition-colors"
           aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
           disabled={disabled}
         >

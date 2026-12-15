@@ -9,6 +9,7 @@ import { GOOGLE_AUTH_MESSAGE_TYPE, normalizeRedirectPath } from '@/lib/auth';
 import { ROUTES } from '@/lib/routes';
 import ForgotPassword from '@/components/ForgotPassword';
 import { toast } from 'sonner';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 function Login() {
   const { login, register, signInWithGoogle, loading, error, clearError } = useAuth();
@@ -90,16 +91,17 @@ function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0f10] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-4">
+      <ThemeToggle className="fixed top-5 right-5 z-50" />
       <div className="w-full max-w-[400px]">
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-10 h-10 rounded-lg bg-[#1a1a1b] flex items-center justify-center overflow-hidden">
+          <div className="w-10 h-10 rounded-lg bg-glass/60 flex items-center justify-center overflow-hidden">
             <img src="./logo.png" alt="Logo" className="w-full h-full object-cover" />
           </div>
-          <span className="text-xl font-semibold text-white tracking-tight">CALL ME</span>
+          <span className="text-xl font-semibold text-fg tracking-tight">CALL ME</span>
         </div>
 
-        <Card className="bg-[#18181b] border-[#27272a]">
+        <Card className="glass border-line/10">
           {showReset ? (
             <ForgotPassword
               initialEmail={email}
@@ -112,7 +114,7 @@ function Login() {
           ) : (
           <>
           <CardHeader className="pb-6">
-            <CardTitle className="text-xl font-semibold text-white text-center">
+            <CardTitle className="text-xl font-semibold text-fg text-center">
               {isLogin ? 'Sign in to your account' : 'Create your account'}
             </CardTitle>
           </CardHeader>
@@ -122,7 +124,7 @@ function Login() {
               onClick={handleGoogleAuth}
               disabled={loading}
               variant="outline"
-              className="w-full h-11 border-[#3f3f46] bg-[#202024] text-white hover:bg-[#27272a] hover:text-white"
+              className="w-full h-11 border-line/15 bg-glass/60 text-fg hover:bg-glass-2/[0.08] hover:text-fg"
             >
               {loading ? (
                 <span className="flex items-center gap-2">
@@ -142,45 +144,42 @@ function Login() {
               )}
             </Button>
 
-            <div className="relative my-6">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-[#27272a]" />
-              </div>
-              <div className="relative flex justify-center text-[11px] uppercase tracking-[0.16em]">
-                <span className="bg-[#18181b] px-3 text-[#71717a]">Or continue with email</span>
-              </div>
+            <div className="my-6 flex items-center gap-3">
+              <span className="h-px flex-1 bg-line/10" />
+              <span className="text-[11px] uppercase tracking-[0.16em] text-fg-4">Or continue with email</span>
+              <span className="h-px flex-1 bg-line/10" />
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {!isLogin && (
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-[#a1a1aa]">Full Name</label>
+                  <label className="text-sm font-medium text-fg-3">Full Name</label>
                   <Input
                     type="text"
                     placeholder="Jane Doe"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="h-11 bg-[#27272a] border-[#3f3f46] text-white placeholder:text-[#71717a]"
+                    className="h-11 bg-glass-2/[0.08] border-line/15 text-fg placeholder:text-fg-4"
                     disabled={loading}
                     required={!isLogin}
                   />
                 </div>
               )}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-[#a1a1aa]">Email</label>
+                <label className="text-sm font-medium text-fg-3">Email</label>
                 <Input
                   type="email"
                   placeholder="you@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 bg-[#27272a] border-[#3f3f46] text-white placeholder:text-[#71717a]"
+                  className="h-11 bg-glass-2/[0.08] border-line/15 text-fg placeholder:text-fg-4"
                   disabled={loading}
                   required
                 />
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-[#a1a1aa]">Password</label>
+                  <label className="text-sm font-medium text-fg-3">Password</label>
                   {isLogin && (
                     <button 
                       type="button" 
@@ -200,7 +199,7 @@ function Login() {
                     placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="h-11 bg-[#27272a] border-[#3f3f46] text-white placeholder:text-[#71717a] pr-10"
+                    className="h-11 bg-glass-2/[0.08] border-line/15 text-fg placeholder:text-fg-4 pr-10"
                     disabled={loading}
                     required
                     minLength={6}
@@ -208,7 +207,7 @@ function Login() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#71717a] hover:text-white transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-4 hover:text-fg transition-colors"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -217,7 +216,7 @@ function Login() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-medium disabled:opacity-50"
+                className="w-full h-11 btn-white font-medium disabled:opacity-50"
               >
                 {loading ? (
                   <span className="flex items-center gap-2">
@@ -231,7 +230,7 @@ function Login() {
             </form>
 
             <div className="mt-6 text-center">
-              <span className="text-sm text-[#71717a]">
+              <span className="text-sm text-fg-4">
                 {isLogin ? "Don't have an account? " : 'Already have an account? '}
                 <button
                   type="button"
@@ -246,7 +245,7 @@ function Login() {
             <div className="mt-4 text-center">
               <Link 
                 to="/subscription" 
-                className="text-sm text-[#71717a] hover:text-white transition-colors"
+                className="text-sm text-fg-4 hover:text-fg transition-colors"
               >
                 View pricing plans
               </Link>

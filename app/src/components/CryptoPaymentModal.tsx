@@ -146,20 +146,20 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
 
   return (
     <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-[#131316] border border-[#27272a] rounded-2xl p-6 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain shadow-2xl relative">
+      <div className="bg-glass/60 border border-line/10 rounded-2xl p-6 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain shadow-2xl relative">
         <button
           onClick={() => {
             if (!isProcessing) onClose();
           }}
           disabled={isProcessing}
           aria-label="Close"
-          className="absolute top-4 right-4 text-[#71717a] hover:text-white disabled:opacity-50 transition-colors"
+          className="absolute top-4 right-4 text-fg-4 hover:text-fg disabled:opacity-50 transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <h2 className="text-2xl font-bold text-white mb-2">Crypto Payment</h2>
-        <p className="text-[#a1a1aa] text-sm mb-6">
+        <h2 className="text-2xl font-bold text-fg mb-2">Crypto Payment</h2>
+        <p className="text-fg-3 text-sm mb-6">
           {paymentMethod
             ? `Send ${paymentMethod.crypto_currency} on ${paymentMethod.network} to the address below.`
             : isLoadingMethod
@@ -167,16 +167,16 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
               : 'No active payment methods are available.'}
         </p>
 
-        <div className="bg-[#1a1a1f] border border-[#27272a] rounded-xl p-4 mb-6">
+        <div className="bg-glass/60 border border-line/10 rounded-xl p-4 mb-6">
           <div className="flex justify-between items-center mb-2">
-            <span className="text-[#a1a1aa] text-sm">Package</span>
-            <span className="text-white font-semibold text-right">
+            <span className="text-fg-3 text-sm">Package</span>
+            <span className="text-fg font-semibold text-right">
               {plan.name || 'Plan'}
-              <span className="block text-xs font-normal text-[#a1a1aa]">{accessLabel(plan.durationDays, plan.planCode)}</span>
+              <span className="block text-xs font-normal text-fg-3">{accessLabel(plan.durationDays, plan.planCode)}</span>
             </span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-[#a1a1aa] text-sm">Amount to Send</span>
+            <span className="text-fg-3 text-sm">Amount to Send</span>
             <span className="text-xl font-bold text-emerald-400">
               {formatPlanPrice({ priceUSD: plan.priceUSD || 0, priceNGN: plan.priceNGN })}
             </span>
@@ -186,14 +186,14 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
         {step === 'success' ? (
           <div className="flex flex-col items-center justify-center py-8 text-emerald-500 text-center">
             <CheckCircle2 className="w-16 h-16 mb-4 animate-in zoom-in" />
-            <h3 className="text-xl font-bold text-white mb-2">Request Submitted</h3>
-            <p className="text-[#a1a1aa] text-sm">Your payment is being verified by an admin. Access starts after it is confirmed.</p>
+            <h3 className="text-xl font-bold text-fg mb-2">Request Submitted</h3>
+            <p className="text-fg-3 text-sm">Your payment is being verified by an admin. Access starts after it is confirmed.</p>
           </div>
         ) : (
           <>
             {paymentMethods.length > 0 && (
               <div className="mb-4">
-                <div className="text-xs text-[#a1a1aa] font-medium uppercase tracking-wider mb-2">
+                <div className="text-xs text-fg-3 font-medium uppercase tracking-wider mb-2">
                   Choose payment method
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -210,16 +210,16 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
                         className={`rounded-lg border p-3 text-left transition-colors ${
                           isSelected
                             ? 'border-emerald-500 bg-emerald-500/10'
-                            : 'border-[#3f3f46] bg-[#1a1a1f] hover:border-[#52525b]'
+                            : 'border-line/15 bg-glass/60 hover:border-line/15'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-white">{method.name}</span>
+                          <span className="text-sm font-semibold text-fg">{method.name}</span>
                           {isSelected && (
                             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                           )}
                         </div>
-                        <div className="text-xs text-[#a1a1aa] mt-1">
+                        <div className="text-xs text-fg-3 mt-1">
                           {method.crypto_currency} · {method.network}
                         </div>
                       </button>
@@ -244,29 +244,29 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
               </div>
             )}
 
-            <div className="bg-[#1a1a1f] border border-[#27272a] rounded-xl p-4 mb-6 flex flex-col gap-2">
-              <div className="text-xs text-[#a1a1aa] font-medium uppercase tracking-wider">
+            <div className="bg-glass/60 border border-line/10 rounded-xl p-4 mb-6 flex flex-col gap-2">
+              <div className="text-xs text-fg-3 font-medium uppercase tracking-wider">
                 {paymentMethod ? `${paymentMethod.crypto_currency} (${paymentMethod.network}) Address` : 'Payment address'}
               </div>
               <div className="flex items-center gap-2">
-                <code className="text-sm text-white font-mono flex-1 break-all bg-black/50 p-2 rounded-lg border border-[#3f3f46]">
+                <code className="text-sm text-fg font-mono flex-1 break-all bg-black/50 p-2 rounded-lg border border-line/15">
                   {isLoadingMethod ? 'Loading...' : paymentMethod?.wallet_address || 'No active payment method configured'}
                 </code>
-                <Button variant="outline" size="icon" onClick={handleCopy} className="shrink-0 h-10 w-10 bg-[#27272a] border-[#3f3f46] hover:bg-[#3f3f46]">
-                  {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-white" />}
+                <Button variant="outline" size="icon" onClick={handleCopy} className="shrink-0 h-10 w-10 bg-glass-2/[0.08] border-line/15 hover:bg-glass-2/[0.08]">
+                  {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-fg" />}
                 </Button>
               </div>
             </div>
 
             {paymentMethod?.instructions && (
-              <p className="text-xs text-[#a1a1aa] mb-4">{paymentMethod.instructions}</p>
+              <p className="text-xs text-fg-3 mb-4">{paymentMethod.instructions}</p>
             )}
 
             <div className="flex flex-col gap-3">
               <Button
                 onClick={handlePaid}
                 disabled={isProcessing || isLoadingMethod || !paymentMethod}
-                className="w-full h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg transition-all"
+                className="w-full h-12 btn-white font-bold rounded-xl transition-all"
               >
                 {step === 'processing' ? (
                   <>
@@ -281,7 +281,7 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
                 variant="ghost"
                 onClick={onClose}
                 disabled={isProcessing}
-                className="w-full h-12 text-[#a1a1aa] hover:text-white hover:bg-[#27272a] rounded-xl"
+                className="w-full h-12 text-fg-3 hover:text-fg hover:bg-glass-2/[0.08] rounded-xl"
               >
                 Cancel
               </Button>

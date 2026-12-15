@@ -5,6 +5,17 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        fg: {
+          DEFAULT: "rgb(var(--fg) / <alpha-value>)",
+          2: "rgb(var(--fg-2) / <alpha-value>)",
+          3: "rgb(var(--fg-3) / <alpha-value>)",
+          4: "rgb(var(--fg-4) / <alpha-value>)",
+        },
+        glass: {
+          DEFAULT: "rgb(var(--glass) / <alpha-value>)",
+          2: "rgb(var(--glass-2) / <alpha-value>)",
+        },
+        line: "rgb(var(--line) / <alpha-value>)",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

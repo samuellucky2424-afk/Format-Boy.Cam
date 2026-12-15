@@ -14,6 +14,7 @@ import { LIVE_MODELS, loadLiveModel, saveLiveModel, type LiveModelId } from '@/l
 import { applyMorphlyInput } from '@/lib/morphly-input';
 import { prepareReferenceImage } from '@/lib/reference-image';
 import { MORPHLY_MAX_SESSION_SECONDS } from '@/lib/morphly-duration';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const PREVIEW_WINDOW_NAME = 'format-boy-preview';
 const PREVIEW_WINDOW_FEATURES = 'popup=yes,width=1280,height=720,minWidth=640,minHeight=360,resizable=yes,scrollbars=no';
@@ -670,28 +671,29 @@ function Dashboard() {
   };
 
   return (
-    <div className="w-screen h-screen bg-[#111111] flex flex-col font-sans text-white overflow-hidden">
+    <div className="w-screen h-screen bg-transparent flex flex-col font-sans text-fg overflow-hidden">
       {/* Header */}
       <header className="flex items-center justify-between px-6 py-4 flex-shrink-0 relative z-10 app-region-drag">
         <div className="flex items-center gap-[2px]">
           <img src="./logo.png" alt="Logo" className="w-8 h-8 object-cover rounded-full mr-2" />
-          <span className="text-xl font-bold tracking-widest text-[#FFFFFF]">CALL ME</span>
+          <span className="text-xl font-bold tracking-widest text-fg">CALL ME</span>
         </div>
         <div className="flex items-center gap-1 app-region-no-drag">
-          <button title="Minimize" aria-label="Minimize" onClick={() => handleWindowControl('minimize')} className="p-2 text-[#71717A] hover:text-white transition-colors focus:outline-none">
+          <ThemeToggle size="sm" className="mr-2" />
+          <button title="Minimize" aria-label="Minimize" onClick={() => handleWindowControl('minimize')} className="p-2 text-fg-4 hover:text-fg transition-colors focus:outline-none">
             <Minus className="w-[18px] h-[18px]" />
           </button>
-          <button title="Maximize" aria-label="Maximize" onClick={() => handleWindowControl('maximize')} className="p-2 text-[#71717A] hover:text-white transition-colors focus:outline-none">
+          <button title="Maximize" aria-label="Maximize" onClick={() => handleWindowControl('maximize')} className="p-2 text-fg-4 hover:text-fg transition-colors focus:outline-none">
             <Square className="w-[15px] h-[15px]" />
           </button>
-          <button title="Close" aria-label="Close" onClick={() => handleWindowControl('close')} className="p-2 text-[#71717A] hover:text-[#FFFFFF] hover:bg-red-500 rounded transition-colors focus:outline-none">
+          <button title="Close" aria-label="Close" onClick={() => handleWindowControl('close')} className="p-2 text-fg-4 hover:text-white hover:bg-red-500 rounded transition-colors focus:outline-none">
             <X className="w-[18px] h-[18px]" />
           </button>
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 relative flex items-center justify-center bg-[#171717] rounded-tl-lg rounded-tr-lg border-t border-l border-r border-[#222222] sm:mx-0 mx-0 mt-2 overflow-hidden shadow-inner">
+      <main className="glass flex-1 relative flex items-center justify-center rounded-2xl mx-3 mt-1 overflow-hidden">
         <video
           ref={webcamVideoRef}
           autoPlay
@@ -711,20 +713,20 @@ function Dashboard() {
 
          {!isStreaming && !isLoading && (
             <div className="flex flex-col items-center justify-center gap-6 p-8">
-               <div className="w-16 h-16 rounded-2xl bg-[#1a1a1a] border border-[#2a2a2a] flex items-center justify-center overflow-hidden shadow-lg">
+               <div className="w-16 h-16 rounded-2xl glass flex items-center justify-center overflow-hidden">
                  <img src="./logo.png" alt="Logo" className="w-full h-full object-cover" />
                </div>
                <div className="flex flex-col items-center gap-2">
-                 <h2 className="text-lg font-semibold text-[#e5e5e5]">
+                 <h2 className="text-lg font-semibold text-fg">
                    {user?.name ? `Welcome, ${user.name}` : 'Welcome to CALL ME'}
                  </h2>
-                 <p className="text-sm text-[#71717a] text-center max-w-xs">
-                   Click <span className="text-[#22C55E] font-semibold">Start</span> below to begin your AI-powered camera session
+                 <p className="text-sm text-fg-4 text-center max-w-xs">
+                   Click <span className="text-emerald-500 font-semibold">Start</span> below to begin your AI-powered camera session
                  </p>
                </div>
-               <div className="flex items-center gap-2 mt-2 px-4 py-2 rounded-md bg-[#111111] border border-[#222222]">
-                 <Monitor className="w-4 h-4 text-[#525252]" />
-                 <span className="text-xs font-medium tracking-wider text-[#525252] uppercase">Camera Feed Offline</span>
+               <div className="flex items-center gap-2 mt-2 px-4 py-2 rounded-md bg-glass/40 border border-line/10">
+                 <Monitor className="w-4 h-4 text-fg-4/70" />
+                 <span className="text-xs font-medium tracking-wider text-fg-4/70 uppercase">Camera Feed Offline</span>
                </div>
             </div>
          )}
@@ -741,31 +743,27 @@ function Dashboard() {
       </main>
 
       {/* Bottom Bar */}
-      <footer className="min-h-[52px] bg-[#0A0A0A] flex flex-wrap items-stretch justify-between px-0 flex-shrink-0 relative z-10">
+      <footer className="glass min-h-[52px] m-3 rounded-2xl flex flex-wrap items-stretch justify-between px-0 flex-shrink-0 relative z-10">
          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 px-3 py-2">
             <button 
               onClick={handleStart}
               disabled={phase !== 'idle'}
-              className={`h-[34px] shrink-0 px-3.5 rounded-sm flex items-center gap-2 border transition-all ${
-                isStreaming 
-                  ? 'bg-[#122A1F] border-[#133C29] text-[#22C55E] opacity-50' 
-                  : 'bg-[#122A1F] border-[#133C29] text-[#22C55E] hover:bg-[#153828]'
-              }`}
+              className="btn-white h-[34px] shrink-0 px-3.5 rounded-lg flex items-center gap-2"
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
+              <Play className="w-3.5 h-3.5 fill-emerald-500 text-emerald-500" />
               <span className="font-semibold text-[13px] tracking-wide">{isLoading ? 'STARTING' : 'Start'}</span>
             </button>
 
             <button 
               onClick={() => { void handleStop(); }}
               disabled={phase === 'idle' || isStopping}
-              className="h-[34px] shrink-0 px-3.5 flex items-center gap-2 rounded-sm border bg-[#1E1E1E] border-[#2A2A2A] text-[#737373] hover:text-[#A3A3A3] transition-all"
+              className="btn-white h-[34px] shrink-0 px-3.5 flex items-center gap-2 rounded-lg"
             >
-              <Square className="w-3.5 h-3.5 fill-current opacity-70" />
+              <Square className="w-3.5 h-3.5 fill-red-500 text-red-500" />
               <span className="font-medium text-[13px]">{stopPending ? 'Retry Stop' : isStopping ? 'Stopping...' : 'Stop'}</span>
             </button>
 
-            <div className="ml-1 flex h-[34px] min-w-[140px] max-w-[220px] flex-1 items-center rounded-sm border border-[#2A2A2A] bg-[#1E1E1E] text-[#A3A3A3] focus-within:border-[#3A3A3A]">
+            <div className="btn-white ml-1 flex h-[34px] min-w-[140px] max-w-[220px] flex-1 items-center rounded-lg">
               <Camera className="ml-2 h-3.5 w-3.5 shrink-0 opacity-80" />
               <select
                 value={selectedCameraId}
@@ -773,7 +771,7 @@ function Dashboard() {
                 disabled={cameraDevices.length === 0 || phase !== 'idle'}
                 title={isStreaming ? 'Stop the session to change camera' : cameraDiscoveryMessage || 'Select camera'}
                 aria-label="Camera input"
-                className="h-full min-w-0 flex-1 cursor-pointer bg-transparent px-2 text-[12px] text-[#A3A3A3] focus:outline-none disabled:cursor-not-allowed disabled:text-[#666666]"
+                className="h-full min-w-0 flex-1 cursor-pointer bg-transparent px-2 text-[12px] text-zinc-900 focus:outline-none disabled:cursor-not-allowed disabled:text-zinc-400"
               >
                 {cameraDevices.length === 0 ? (
                   <option value="">{cameraDiscoveryMessage}</option>
@@ -790,7 +788,7 @@ function Dashboard() {
               </select>
             </div>
 
-            <label className="ml-1 flex h-[34px] shrink-0 items-center rounded-sm border border-[#2A2A2A] bg-[#1E1E1E] px-2 text-[#A3A3A3]">
+            <label className="btn-white ml-1 flex h-[34px] shrink-0 items-center rounded-lg px-2">
               <span className="sr-only">Model</span>
               <select
                 aria-label="Model"
@@ -802,7 +800,7 @@ function Dashboard() {
                   setLiveModel(next);
                   saveLiveModel(next);
                 }}
-                className="h-full cursor-pointer bg-transparent text-[12px] text-[#A3A3A3] focus:outline-none disabled:cursor-not-allowed disabled:text-[#666666]"
+                className="h-full cursor-pointer bg-transparent text-[12px] text-zinc-900 focus:outline-none disabled:cursor-not-allowed disabled:text-zinc-400"
               >
                 <option value="m1">{LIVE_MODELS.m1.label}</option>
                 <option value="m2">{LIVE_MODELS.m2.label}</option>
@@ -812,10 +810,8 @@ function Dashboard() {
             <button 
               onClick={handleObsPreviewToggle}
               title={isObsMode ? 'Close OBS preview' : 'Open OBS preview'}
-              className={`h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-sm border transition-all ml-1 ${
-                isObsMode
-                  ? 'bg-[#122A1F] border-[#133C29] text-[#22C55E]'
-                  : 'bg-[#1E1E1E] border-[#2A2A2A] text-[#737373] hover:text-[#A3A3A3]'
+              className={`btn-white h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-lg ml-1 ${
+                isObsMode ? '!text-emerald-600 ring-2 ring-emerald-500/60' : ''
               }`}
             >
               <Monitor className="w-3.5 h-3.5 opacity-80" />
@@ -825,10 +821,8 @@ function Dashboard() {
              <button 
                onClick={handleGhostModeToggle}
                title={isGhostMode ? "Make app visible to OBS again" : "Hide app from OBS Screen Capture"}
-               className={`h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-sm border transition-all ml-1 ${
-                 isGhostMode
-                   ? 'bg-[#2A1215] border-[#3C1318] text-[#EF4444]'
-                   : 'bg-[#1E1E1E] border-[#2A2A2A] text-[#737373] hover:text-[#A3A3A3]'
+               className={`btn-white h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-lg ml-1 ${
+                 isGhostMode ? '!text-red-600 ring-2 ring-red-500/60' : ''
                }`}
              >
                {isGhostMode ? <EyeOff className="w-3.5 h-3.5 opacity-80" /> : <Eye className="w-3.5 h-3.5 opacity-80" />}
@@ -838,7 +832,7 @@ function Dashboard() {
              <button 
                onClick={() => fileInputRef.current?.click()}
                title={uploadedImage ? `Change reference image: ${uploadedImage.name}` : 'Upload image'}
-               className="h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-sm border bg-[#1E1E1E] border-[#2A2A2A] text-[#737373] hover:text-[#A3A3A3] transition-all ml-1"
+               className="btn-white h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-lg ml-1"
              >
                <Upload className="w-3.5 h-3.5 opacity-80" />
                <span className="hidden font-medium text-[13px] min-[1200px]:inline">{uploadedImage ? 'Change Image' : 'Upload Image'}</span>
@@ -850,10 +844,10 @@ function Dashboard() {
                 <div className="hidden items-center gap-2 min-[1360px]:flex">
                   <Zap className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
                   <div className="flex flex-col justify-center gap-[2px]">
-                   <span className="text-[8px] text-[#A1A1AA] font-bold tracking-widest uppercase">App usage rate</span>
+                   <span className="text-[8px] text-fg-3 font-bold tracking-widest uppercase">App usage rate</span>
                    <div className="flex items-baseline gap-1">
-                      <span className="text-xs font-bold text-[#E5E5E5] uppercase">2 credits</span>
-                      <span className="text-[9px] text-[#737373] font-medium">/sec</span>
+                      <span className="text-xs font-bold text-fg uppercase">2 credits</span>
+                      <span className="text-[9px] text-fg-4 font-medium">/sec</span>
                    </div>
                   </div>
                 </div>
@@ -861,23 +855,23 @@ function Dashboard() {
                   onClick={() => navigate(ROUTES.PROTECTED.SETTINGS)}
                   title="Open settings"
                   aria-label="Open settings"
-                  className="ml-2 h-[28px] w-[28px] rounded-sm border border-[#2A2A2A] bg-[#1E1E1E] text-[#A1A1AA] hover:bg-[#252525] hover:text-white transition-colors flex items-center justify-center"
+                  className="btn-white ml-2 h-[30px] w-[30px] rounded-full flex items-center justify-center"
                 >
                   <Settings className="w-3.5 h-3.5" />
                 </button>
              </div>
             
-            <div className="flex items-center h-full gap-3 px-3 border-l border-[#222222] min-[1200px]:px-5">
+            <div className="flex items-center h-full gap-3 px-3 border-l border-line/10 min-[1200px]:px-5">
                <div className="flex flex-col justify-center gap-[2px]">
-                  <span className="text-[8px] text-[#A1A1AA] font-bold tracking-widest uppercase">{access.active ? access.label : 'No active plan'}</span>
+                  <span className="text-[8px] text-fg-3 font-bold tracking-widest uppercase">{access.active ? access.label : 'No active plan'}</span>
                   <div className="flex items-center gap-1.5">
                     <Coins className="w-3.5 h-3.5 text-blue-400" />
-                    <span className="text-xs font-bold text-[#22C55E]">{access.active ? access.planName || access.label : `${Math.round(credits).toLocaleString()} credits left`}</span>
+                    <span className="text-xs font-bold text-emerald-500">{access.active ? access.planName || access.label : `${Math.round(credits).toLocaleString()} credits left`}</span>
                   </div>
                </div>
                <button 
                   onClick={() => navigate('/subscription')}
-                  className="h-[28px] px-2.5 bg-[#FFFFFF] text-[#000000] hover:bg-[#E5E5E5] transition-colors rounded-sm text-[11px] font-bold flex items-center gap-1 shadow-sm ml-1"
+                  className="btn-white h-[30px] px-3 rounded-lg text-[11px] font-bold flex items-center gap-1 ml-1"
                >
                   <Plus className="w-3.5 h-3.5 stroke-[3]" />
                   Plans

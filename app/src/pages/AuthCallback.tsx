@@ -82,10 +82,10 @@ function AuthCallback() {
   }, [location.search]);
 
   return (
-    <div className="min-h-screen bg-[#0f0f10] flex items-center justify-center p-4">
-      <Card className="w-full max-w-md bg-[#18181b] border-[#27272a]">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-4">
+      <Card className="w-full max-w-md glass border-line/10">
         <CardHeader className="pb-3">
-          <CardTitle className="text-xl font-semibold text-white text-center">
+          <CardTitle className="text-xl font-semibold text-fg text-center">
             {errorMessage ? 'Sign-in failed' : 'Completing sign-in'}
           </CardTitle>
         </CardHeader>
@@ -95,11 +95,11 @@ function AuthCallback() {
               <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center">
                 <AlertCircle className="w-6 h-6 text-red-400" />
               </div>
-              <p className="text-sm text-[#d4d4d8]">{errorMessage}</p>
+              <p className="text-sm text-fg-2">{errorMessage}</p>
               <Button
                 type="button"
                 onClick={() => window.location.replace(buildHashRouteUrl(ROUTES.PUBLIC.LOGIN))}
-                className="w-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white"
+                className="w-full btn-white"
               >
                 Return to login
               </Button>
@@ -107,7 +107,7 @@ function AuthCallback() {
           ) : (
             <>
               <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
-              <p className="text-sm text-[#a1a1aa]">
+              <p className="text-sm text-fg-3">
                 We&apos;re exchanging your Google session with Supabase and sending you to your dashboard.
               </p>
             </>

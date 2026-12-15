@@ -352,100 +352,100 @@ export default function AdminDashboard() {
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
       <div className="flex justify-between items-center mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Admin Dashboard</h1>
-          <p className="text-[#a1a1aa] mt-1">Manage users, view payments, and configure packages.</p>
+          <h1 className="text-3xl font-bold text-fg tracking-tight">Admin Dashboard</h1>
+          <p className="text-fg-3 mt-1">Manage users, view payments, and configure packages.</p>
         </div>
-        <Button variant="outline" className="border-[#27272a] bg-[#18181b] text-white hover:bg-[#27272a]" onClick={fetchDashboardData} disabled={isLoading}>
+        <Button variant="outline" className="border-line/10 bg-glass/60 text-fg hover:bg-glass-2/[0.08]" onClick={fetchDashboardData} disabled={isLoading}>
           <Activity className="w-4 h-4 mr-2" /> Refresh Data
         </Button>
       </div>
       
       {/* Metrics Section */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <Card className="bg-[#18181b] border-[#27272a]">
+        <Card className="glass border-line/10">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-[#a1a1aa]">Total Users</CardTitle>
-            <Users className="w-4 h-4 text-[#71717a]" />
+            <CardTitle className="text-sm font-medium text-fg-3">Total Users</CardTitle>
+            <Users className="w-4 h-4 text-fg-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-white">{stats.totalUsers}</div>
+            <div className="text-2xl font-bold text-fg">{stats.totalUsers}</div>
           </CardContent>
         </Card>
-        <Card className="bg-[#18181b] border-[#27272a]">
+        <Card className="glass border-line/10">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-[#a1a1aa]">Pending Payments</CardTitle>
-            <CreditCard className="w-4 h-4 text-[#71717a]" />
+            <CardTitle className="text-sm font-medium text-fg-3">Pending Payments</CardTitle>
+            <CreditCard className="w-4 h-4 text-fg-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-white">{stats.pendingPayments}</div>
-            <p className="text-xs text-[#a1a1aa] mt-1">Awaiting confirmation</p>
+            <div className="text-2xl font-bold text-fg">{stats.pendingPayments}</div>
+            <p className="text-xs text-fg-3 mt-1">Awaiting confirmation</p>
           </CardContent>
         </Card>
-        <Card className="bg-[#18181b] border-[#27272a]">
+        <Card className="glass border-line/10">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-[#a1a1aa]">Total Revenue (Crypto)</CardTitle>
-            <Activity className="w-4 h-4 text-[#71717a]" />
+            <CardTitle className="text-sm font-medium text-fg-3">Total Revenue (Crypto)</CardTitle>
+            <Activity className="w-4 h-4 text-fg-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-white">${stats.totalRevenue.toFixed(2)}</div>
-            <p className="text-xs text-[#a1a1aa] mt-1">From confirmed payments</p>
+            <div className="text-2xl font-bold text-fg">${stats.totalRevenue.toFixed(2)}</div>
+            <p className="text-xs text-fg-3 mt-1">From confirmed payments</p>
           </CardContent>
         </Card>
       </div>
 
       <Tabs defaultValue="payments" className="w-full">
-        <TabsList className="bg-[#18181b] border border-[#27272a] p-1 mb-6">
-          <TabsTrigger value="payments" className="data-[state=active]:bg-[#27272a] data-[state=active]:text-white">
+        <TabsList className="bg-glass/60 border border-line/10 p-1 mb-6">
+          <TabsTrigger value="payments" className="data-[state=active]:bg-glass-2/[0.08] data-[state=active]:text-fg">
             <CreditCard className="w-4 h-4 mr-2" /> Pending Payments
           </TabsTrigger>
-          <TabsTrigger value="users" className="data-[state=active]:bg-[#27272a] data-[state=active]:text-white">
+          <TabsTrigger value="users" className="data-[state=active]:bg-glass-2/[0.08] data-[state=active]:text-fg">
             <Users className="w-4 h-4 mr-2" /> Users Directory
           </TabsTrigger>
-          <TabsTrigger value="packages" className="data-[state=active]:bg-[#27272a] data-[state=active]:text-white">
+          <TabsTrigger value="packages" className="data-[state=active]:bg-glass-2/[0.08] data-[state=active]:text-fg">
             <Package className="w-4 h-4 mr-2" /> Credit Packages
           </TabsTrigger>
-          <TabsTrigger value="payment-methods" className="data-[state=active]:bg-[#27272a] data-[state=active]:text-white">
+          <TabsTrigger value="payment-methods" className="data-[state=active]:bg-glass-2/[0.08] data-[state=active]:text-fg">
             <CreditCard className="w-4 h-4 mr-2" /> Payment Setup
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="payments">
-          <Card className="bg-[#18181b] border-[#27272a]">
+          <Card className="glass border-line/10">
             <CardHeader>
-              <CardTitle className="text-white">Crypto Payments</CardTitle>
-              <CardDescription className="text-[#a1a1aa]">Review and confirm manual USDT transfers.</CardDescription>
+              <CardTitle className="text-fg">Crypto Payments</CardTitle>
+              <CardDescription className="text-fg-3">Review and confirm manual USDT transfers.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border border-[#27272a] overflow-hidden">
+              <div className="rounded-md border border-line/10 overflow-hidden">
                 <Table>
-                  <TableHeader className="bg-[#1a1a1c]">
-                    <TableRow className="border-[#27272a] hover:bg-transparent">
-                      <TableHead className="text-[#a1a1aa]">User</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Amount</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Credits</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Status</TableHead>
-                      <TableHead className="text-right text-[#a1a1aa]">Actions</TableHead>
+                  <TableHeader className="bg-glass/60">
+                    <TableRow className="border-line/10 hover:bg-transparent">
+                      <TableHead className="text-fg-3">User</TableHead>
+                      <TableHead className="text-fg-3">Amount</TableHead>
+                      <TableHead className="text-fg-3">Credits</TableHead>
+                      <TableHead className="text-fg-3">Status</TableHead>
+                      <TableHead className="text-right text-fg-3">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {payments.length === 0 ? (
-                       <TableRow className="border-[#27272a] hover:bg-transparent">
-                          <TableCell colSpan={5} className="h-24 text-center text-[#71717a]">
+                       <TableRow className="border-line/10 hover:bg-transparent">
+                          <TableCell colSpan={5} className="h-24 text-center text-fg-4">
                             No payments found.
                           </TableCell>
                        </TableRow>
                     ) : (
                       payments.map(p => (
-                        <TableRow key={p.id} className="border-[#27272a] hover:bg-[#27272a]/50">
-                          <TableCell className="font-medium text-white">
+                        <TableRow key={p.id} className="border-line/10 hover:bg-glass-2/[0.08]">
+                          <TableCell className="font-medium text-fg">
                             <div>{p.users?.name || 'Unknown'}</div>
-                            <div className="text-xs text-[#71717a] font-normal">{p.users?.email}</div>
+                            <div className="text-xs text-fg-4 font-normal">{p.users?.email}</div>
                           </TableCell>
-                          <TableCell className="text-[#e4e4e7]">
+                          <TableCell className="text-fg">
                             <div>{p.currency === 'USD' ? '$' : '₦'}{p.amount}</div>
-                            <div className="text-xs text-[#71717a]">{p.source === 'website' ? 'Website' : 'Desktop'}</div>
+                            <div className="text-xs text-fg-4">{p.source === 'website' ? 'Website' : 'Desktop'}</div>
                           </TableCell>
-                          <TableCell className="text-[#e4e4e7]">{p.credits}</TableCell>
+                          <TableCell className="text-fg">{p.credits}</TableCell>
                           <TableCell>
                             <Badge variant={p.status === 'pending' ? 'outline' : 'default'} className={
                               p.status === 'pending' ? 'border-yellow-500/50 text-yellow-500 bg-yellow-500/10' :
@@ -478,41 +478,41 @@ export default function AdminDashboard() {
         </TabsContent>
 
         <TabsContent value="users">
-          <Card className="bg-[#18181b] border-[#27272a]">
+          <Card className="glass border-line/10">
             <CardHeader>
-              <CardTitle className="text-white">User Directory</CardTitle>
-              <CardDescription className="text-[#a1a1aa]">View all registered users and manage their credits.</CardDescription>
+              <CardTitle className="text-fg">User Directory</CardTitle>
+              <CardDescription className="text-fg-3">View all registered users and manage their credits.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border border-[#27272a] overflow-hidden">
+              <div className="rounded-md border border-line/10 overflow-hidden">
                 <Table>
-                  <TableHeader className="bg-[#1a1a1c]">
-                    <TableRow className="border-[#27272a] hover:bg-transparent">
-                      <TableHead className="text-[#a1a1aa]">Name</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Email</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Balance</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Role</TableHead>
-                      <TableHead className="text-right text-[#a1a1aa]">Actions</TableHead>
+                  <TableHeader className="bg-glass/60">
+                    <TableRow className="border-line/10 hover:bg-transparent">
+                      <TableHead className="text-fg-3">Name</TableHead>
+                      <TableHead className="text-fg-3">Email</TableHead>
+                      <TableHead className="text-fg-3">Balance</TableHead>
+                      <TableHead className="text-fg-3">Role</TableHead>
+                      <TableHead className="text-right text-fg-3">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {users.map(u => (
-                      <TableRow key={u.id} className="border-[#27272a] hover:bg-[#27272a]/50">
-                        <TableCell className="font-medium text-white">{u.name || 'Unknown'}</TableCell>
-                        <TableCell className="text-[#a1a1aa]">{u.email}</TableCell>
-                        <TableCell className="text-[#e4e4e7]">{Array.isArray(u.wallets) ? u.wallets[0]?.credits || 0 : u.wallets?.credits || 0} credits</TableCell>
+                      <TableRow key={u.id} className="border-line/10 hover:bg-glass-2/[0.08]">
+                        <TableCell className="font-medium text-fg">{u.name || 'Unknown'}</TableCell>
+                        <TableCell className="text-fg-3">{u.email}</TableCell>
+                        <TableCell className="text-fg">{Array.isArray(u.wallets) ? u.wallets[0]?.credits || 0 : u.wallets?.credits || 0} credits</TableCell>
                         <TableCell>
                           {u.is_admin ? (
                             <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30">Admin</Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[#71717a] border-[#3f3f46]">User</Badge>
+                            <Badge variant="outline" className="text-fg-4 border-line/15">User</Badge>
                           )}
                         </TableCell>
                         <TableCell className="text-right">
                           <Button 
                             variant="outline" 
                             size="sm" 
-                            className="border-[#3f3f46] hover:bg-[#27272a] text-white"
+                            className="border-line/15 hover:bg-glass-2/[0.08] text-fg"
                             onClick={() => {
                               setSelectedUser(u);
                               setCreditAmount('');
@@ -532,35 +532,35 @@ export default function AdminDashboard() {
         </TabsContent>
 
         <TabsContent value="packages">
-          <Card className="bg-[#18181b] border-[#27272a]">
+          <Card className="glass border-line/10">
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <div>
-                <CardTitle className="text-white">Access plans</CardTitle>
-                <CardDescription className="text-[#a1a1aa]">$100 for 14 days, $250 for 30 days, and $500 with no expiry.</CardDescription>
+                <CardTitle className="text-fg">Access plans</CardTitle>
+                <CardDescription className="text-fg-3">$100 for 14 days, $250 for 30 days, and $500 with no expiry.</CardDescription>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border border-[#27272a] overflow-hidden">
+              <div className="rounded-md border border-line/10 overflow-hidden">
                 <Table>
-                  <TableHeader className="bg-[#1a1a1c]">
-                    <TableRow className="border-[#27272a] hover:bg-transparent">
-                      <TableHead className="text-[#a1a1aa]">Plan</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Access</TableHead>
-                      <TableHead className="text-[#a1a1aa]">Price (USD)</TableHead>
-                      <TableHead className="text-right text-[#a1a1aa]">Actions</TableHead>
+                  <TableHeader className="bg-glass/60">
+                    <TableRow className="border-line/10 hover:bg-transparent">
+                      <TableHead className="text-fg-3">Plan</TableHead>
+                      <TableHead className="text-fg-3">Access</TableHead>
+                      <TableHead className="text-fg-3">Price (USD)</TableHead>
+                      <TableHead className="text-right text-fg-3">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {packages.filter((pkg) => pkg.is_active !== false).map(pkg => (
-                      <TableRow key={pkg.id} className="border-[#27272a] hover:bg-[#27272a]/50">
-                        <TableCell className="font-medium text-white">{pkg.name}</TableCell>
-                        <TableCell className="text-[#e4e4e7]">{pkg.plan_code === 'unlimited' || pkg.duration_days == null ? 'No expiry' : `${pkg.duration_days} days`}</TableCell>
-                        <TableCell className="text-[#a1a1aa]">${pkg.price_usd || 0}</TableCell>
+                      <TableRow key={pkg.id} className="border-line/10 hover:bg-glass-2/[0.08]">
+                        <TableCell className="font-medium text-fg">{pkg.name}</TableCell>
+                        <TableCell className="text-fg">{pkg.plan_code === 'unlimited' || pkg.duration_days == null ? 'No expiry' : `${pkg.duration_days} days`}</TableCell>
+                        <TableCell className="text-fg-3">${pkg.price_usd || 0}</TableCell>
                         <TableCell className="text-right">
                           <Button 
                             variant="outline" 
                             size="sm" 
-                            className="border-[#3f3f46] hover:bg-[#27272a] text-white"
+                            className="border-line/15 hover:bg-glass-2/[0.08] text-fg"
                             onClick={() => {
                               setSelectedPackage(pkg);
                               setPackageName(pkg.name || '');
@@ -582,37 +582,37 @@ export default function AdminDashboard() {
         </TabsContent>
 
         <TabsContent value="payment-methods">
-          <Card className="bg-[#18181b] border-[#27272a]">
+          <Card className="glass border-line/10">
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <div>
-                <CardTitle className="text-white">Payment Methods</CardTitle>
-                <CardDescription className="text-[#a1a1aa]">Wallet addresses, networks, and QR codes shared with the website.</CardDescription>
+                <CardTitle className="text-fg">Payment Methods</CardTitle>
+                <CardDescription className="text-fg-3">Wallet addresses, networks, and QR codes shared with the website.</CardDescription>
               </div>
-              <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => openPaymentMethodDialog()}>
+              <Button className="btn-white" onClick={() => openPaymentMethodDialog()}>
                 <Plus className="w-4 h-4 mr-2" /> Add Payment Method
               </Button>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2">
                 {paymentMethods.length === 0 ? (
-                  <div className="col-span-full py-10 text-center text-[#71717a]">No payment methods configured.</div>
+                  <div className="col-span-full py-10 text-center text-fg-4">No payment methods configured.</div>
                 ) : paymentMethods.map(method => (
-                  <div key={method.id} className="rounded-xl border border-[#27272a] bg-[#131316] p-4 flex gap-4">
+                  <div key={method.id} className="rounded-xl border border-line/10 bg-glass/60 p-4 flex gap-4">
                     {method.qr_code_url ? (
                       <img src={method.qr_code_url} alt={`${method.name} QR code`} className="w-24 h-24 rounded-lg bg-white object-contain p-1" />
                     ) : (
-                      <div className="w-24 h-24 rounded-lg bg-[#27272a] flex items-center justify-center text-xs text-[#71717a] text-center">No QR image</div>
+                      <div className="w-24 h-24 rounded-lg bg-glass-2/[0.08] flex items-center justify-center text-xs text-fg-4 text-center">No QR image</div>
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-semibold text-white">{method.name}</h3>
+                        <h3 className="font-semibold text-fg">{method.name}</h3>
                         <Badge className={method.is_active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-zinc-500/20 text-zinc-400'}>
                           {method.is_active ? 'Active' : 'Inactive'}
                         </Badge>
                       </div>
-                      <p className="text-sm text-[#a1a1aa] mt-1">{method.crypto_currency} · {method.network}</p>
-                      <p className="text-xs text-[#71717a] mt-2 break-all">{method.wallet_address}</p>
-                      <Button variant="outline" size="sm" className="mt-3 border-[#3f3f46] text-white" onClick={() => openPaymentMethodDialog(method)}>
+                      <p className="text-sm text-fg-3 mt-1">{method.crypto_currency} · {method.network}</p>
+                      <p className="text-xs text-fg-4 mt-2 break-all">{method.wallet_address}</p>
+                      <Button variant="outline" size="sm" className="mt-3 border-line/15 text-fg" onClick={() => openPaymentMethodDialog(method)}>
                         <Edit2 className="w-3 h-3 mr-1" /> Edit
                       </Button>
                     </div>
@@ -626,33 +626,33 @@ export default function AdminDashboard() {
 
       {/* Add Credits Modal */}
       <Dialog open={isAddCreditOpen} onOpenChange={setIsAddCreditOpen}>
-        <DialogContent className="bg-[#18181b] border-[#27272a] text-white sm:max-w-md">
+        <DialogContent className="glass border-line/10 text-fg sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add Credits</DialogTitle>
-            <DialogDescription className="text-[#a1a1aa]">
+            <DialogDescription className="text-fg-3">
               Manually add credits to {selectedUser?.email}'s wallet.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAddCreditsSubmit}>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-[#e4e4e7]">Credit Amount</label>
+                <label className="text-sm font-medium text-fg">Credit Amount</label>
                 <Input 
                   type="number"
                   min="1"
                   required
                   value={creditAmount}
                   onChange={(e) => setCreditAmount(e.target.value)}
-                  className="bg-[#27272a] border-[#3f3f46] text-white"
+                  className="bg-glass-2/[0.08] border-line/15 text-fg"
                   placeholder="e.g. 500"
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsAddCreditOpen(false)} className="border-[#3f3f46] bg-transparent text-white hover:bg-[#27272a]">
+              <Button type="button" variant="outline" onClick={() => setIsAddCreditOpen(false)} className="border-line/15 bg-transparent text-fg hover:bg-glass-2/[0.08]">
                 Cancel
               </Button>
-              <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white">
+              <Button type="submit" className="btn-white">
                 Add Credits
               </Button>
             </DialogFooter>
@@ -662,27 +662,27 @@ export default function AdminDashboard() {
 
       {/* Edit Package Modal */}
       <Dialog open={isEditPackageOpen} onOpenChange={setIsEditPackageOpen}>
-        <DialogContent className="bg-[#18181b] border-[#27272a] text-white sm:max-w-md">
+        <DialogContent className="glass border-line/10 text-fg sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Edit access plan</DialogTitle>
-            <DialogDescription className="text-[#a1a1aa]">
+            <DialogDescription className="text-fg-3">
               Leave access length blank for the $500 plan, which does not expire.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleEditPackageSubmit}>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-[#e4e4e7]">Package Name</label>
+                <label className="text-sm font-medium text-fg">Package Name</label>
                 <Input
                   required
                   value={packageName}
                   onChange={(e) => setPackageName(e.target.value)}
-                  className="bg-[#27272a] border-[#3f3f46] text-white"
+                  className="bg-glass-2/[0.08] border-line/15 text-fg"
                   placeholder="2 Weeks"
                 />
               </div>
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-[#e4e4e7]">Access length in days</label>
+                <label className="text-sm font-medium text-fg">Access length in days</label>
                 <Input
                   type="number"
                   min="1"
@@ -690,11 +690,11 @@ export default function AdminDashboard() {
                   value={packageDuration}
                   onChange={(e) => setPackageDuration(e.target.value)}
                   placeholder="Blank means no expiry"
-                  className="bg-[#27272a] border-[#3f3f46] text-white"
+                  className="bg-glass-2/[0.08] border-line/15 text-fg"
                 />
               </div>
               <div className="grid gap-2">
-                <label className="text-sm font-medium text-[#e4e4e7]">Price in USD ($)</label>
+                <label className="text-sm font-medium text-fg">Price in USD ($)</label>
                 <Input 
                   type="number"
                   min="0"
@@ -702,15 +702,15 @@ export default function AdminDashboard() {
                   required
                   value={packageUsd}
                   onChange={(e) => setPackageUsd(e.target.value)}
-                  className="bg-[#27272a] border-[#3f3f46] text-white"
+                  className="bg-glass-2/[0.08] border-line/15 text-fg"
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsEditPackageOpen(false)} className="border-[#3f3f46] bg-transparent text-white hover:bg-[#27272a]">
+              <Button type="button" variant="outline" onClick={() => setIsEditPackageOpen(false)} className="border-line/15 bg-transparent text-fg hover:bg-glass-2/[0.08]">
                 Cancel
               </Button>
-              <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white">
+              <Button type="submit" className="btn-white">
                 Save plan
               </Button>
             </DialogFooter>
@@ -719,32 +719,32 @@ export default function AdminDashboard() {
       </Dialog>
 
       <Dialog open={isPaymentMethodOpen} onOpenChange={setIsPaymentMethodOpen}>
-        <DialogContent className="bg-[#18181b] border-[#27272a] text-white sm:max-w-lg">
+        <DialogContent className="glass border-line/10 text-fg sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{selectedPaymentMethod ? 'Edit Payment Method' : 'Add Payment Method'}</DialogTitle>
-            <DialogDescription className="text-[#a1a1aa]">These details are available to both the website and desktop checkout.</DialogDescription>
+            <DialogDescription className="text-fg-3">These details are available to both the website and desktop checkout.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handlePaymentMethodSubmit}>
             <div className="grid gap-4 py-4">
-              <Input required value={methodName} onChange={e => setMethodName(e.target.value)} placeholder="Display name, e.g. USDT ERC20" className="bg-[#27272a] border-[#3f3f46] text-white" />
+              <Input required value={methodName} onChange={e => setMethodName(e.target.value)} placeholder="Display name, e.g. USDT ERC20" className="bg-glass-2/[0.08] border-line/15 text-fg" />
               <div className="grid grid-cols-2 gap-3">
-                <Input required value={methodCurrency} onChange={e => setMethodCurrency(e.target.value)} placeholder="Currency, e.g. USDT" className="bg-[#27272a] border-[#3f3f46] text-white" />
-                <Input required value={methodNetwork} onChange={e => setMethodNetwork(e.target.value)} placeholder="Network, e.g. ERC20" className="bg-[#27272a] border-[#3f3f46] text-white" />
+                <Input required value={methodCurrency} onChange={e => setMethodCurrency(e.target.value)} placeholder="Currency, e.g. USDT" className="bg-glass-2/[0.08] border-line/15 text-fg" />
+                <Input required value={methodNetwork} onChange={e => setMethodNetwork(e.target.value)} placeholder="Network, e.g. ERC20" className="bg-glass-2/[0.08] border-line/15 text-fg" />
               </div>
-              <Input required value={methodAddress} onChange={e => setMethodAddress(e.target.value)} placeholder="Wallet address" className="bg-[#27272a] border-[#3f3f46] text-white" />
-              <Input value={methodInstructions} onChange={e => setMethodInstructions(e.target.value)} placeholder="Optional payment instructions" className="bg-[#27272a] border-[#3f3f46] text-white" />
+              <Input required value={methodAddress} onChange={e => setMethodAddress(e.target.value)} placeholder="Wallet address" className="bg-glass-2/[0.08] border-line/15 text-fg" />
+              <Input value={methodInstructions} onChange={e => setMethodInstructions(e.target.value)} placeholder="Optional payment instructions" className="bg-glass-2/[0.08] border-line/15 text-fg" />
               <div className="grid gap-2">
-                <label className="text-sm text-[#e4e4e7]">QR code image (PNG, JPG, or WebP; max 5MB)</label>
-                <Input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => setMethodQrFile(e.target.files?.[0] || null)} className="bg-[#27272a] border-[#3f3f46] text-white file:text-white" />
+                <label className="text-sm text-fg">QR code image (PNG, JPG, or WebP; max 5MB)</label>
+                <Input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => setMethodQrFile(e.target.files?.[0] || null)} className="bg-glass-2/[0.08] border-line/15 text-fg file:text-fg" />
               </div>
-              <label className="flex items-center gap-2 text-sm text-[#e4e4e7]">
+              <label className="flex items-center gap-2 text-sm text-fg">
                 <input type="checkbox" checked={methodActive} onChange={e => setMethodActive(e.target.checked)} className="h-4 w-4" />
                 Active and visible to customers
               </label>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsPaymentMethodOpen(false)} disabled={isSavingPaymentMethod} className="border-[#3f3f46] bg-transparent text-white">Cancel</Button>
-              <Button type="submit" disabled={isSavingPaymentMethod} className="bg-blue-600 hover:bg-blue-700 text-white">
+              <Button type="button" variant="outline" onClick={() => setIsPaymentMethodOpen(false)} disabled={isSavingPaymentMethod} className="border-line/15 bg-transparent text-fg">Cancel</Button>
+              <Button type="submit" disabled={isSavingPaymentMethod} className="btn-white">
                 {isSavingPaymentMethod ? 'Saving...' : 'Save Payment Method'}
               </Button>
             </DialogFooter>

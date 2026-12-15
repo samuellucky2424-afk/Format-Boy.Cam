@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from 'next-themes';
 import { AuthProvider } from '@/context/AuthContext';
 import { UIProvider } from '@/context/UIContext';
 import { AppProvider } from '@/context/AppContext';
@@ -24,6 +25,7 @@ const PaymentSuccess = lazy(() => import('@/pages/PaymentSuccess'));
 
 function App() {
   return (
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="callme-theme">
     <ErrorBoundary>
       <HashRouter>
         <AuthProvider>
@@ -95,6 +97,7 @@ function App() {
         </AuthProvider>
       </HashRouter>
     </ErrorBoundary>
+    </ThemeProvider>
   );
 }
 

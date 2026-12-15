@@ -94,9 +94,9 @@ function PaymentSuccess() {
   }, [refreshCredits, searchParams]);
 
   return (
-    <div className="min-h-screen bg-[#0f0f10] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-6">
       <div className="w-full max-w-md">
-        <div className="bg-gradient-to-br from-[#131316] to-[#0f0f10] border border-[#1f1f23] rounded-2xl p-8 shadow-2xl shadow-black/40 text-center">
+        <div className="glass border border-line/10 rounded-2xl p-8 shadow-2xl shadow-black/40 text-center">
           {/* Status Icon */}
           <div className="mb-6">
             {state === 'verifying' && (
@@ -117,7 +117,7 @@ function PaymentSuccess() {
           </div>
 
           {/* Title */}
-          <h1 className="text-2xl font-bold text-white mb-2 tracking-tight">
+          <h1 className="text-2xl font-bold text-fg mb-2 tracking-tight">
             {state === 'verifying' && 'Verifying Payment'}
             {state === 'success' && 'Payment Successful!'}
             {state === 'already_processed' && 'Already Processed'}
@@ -125,7 +125,7 @@ function PaymentSuccess() {
           </h1>
 
           {/* Message */}
-          <p className="text-sm text-[#a1a1aa] mb-8">{message}</p>
+          <p className="text-sm text-fg-3 mb-8">{message}</p>
 
           {/* Credited Amount Display */}
           {state === 'success' && (creditedAmount || creditedCredits) && (
@@ -139,7 +139,7 @@ function PaymentSuccess() {
                 </>
               )}
               {creditedAmount && (
-                <p className="text-xs text-[#a1a1aa] mt-2">Payment amount: NGN {creditedAmount.toLocaleString()}</p>
+                <p className="text-xs text-fg-3 mt-2">Payment amount: NGN {creditedAmount.toLocaleString()}</p>
               )}
             </div>
           )}
@@ -150,7 +150,7 @@ function PaymentSuccess() {
               <>
                 <Button
                   onClick={() => navigate('/credits')}
-                  className="w-full h-12 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                  className="w-full h-12 btn-white font-semibold rounded-xl transition-all hover:scale-[1.02]"
                 >
                   <Coins className="w-4 h-4 mr-2" />
                   Go to Credits
@@ -158,7 +158,7 @@ function PaymentSuccess() {
                 <Button
                   variant="ghost"
                   onClick={() => navigate('/dashboard')}
-                  className="w-full h-10 text-[#a1a1aa] hover:text-white"
+                  className="w-full h-10 text-fg-3 hover:text-fg"
                 >
                   Back to Dashboard
                   <ArrowRight className="w-4 h-4 ml-2" />
@@ -170,14 +170,14 @@ function PaymentSuccess() {
               <>
                 <Button
                   onClick={() => navigate('/credits')}
-                  className="w-full h-12 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                  className="w-full h-12 btn-white font-semibold rounded-xl transition-all hover:scale-[1.02]"
                 >
                   Try Again
                 </Button>
                 <Button
                   variant="ghost"
                   onClick={() => navigate('/dashboard')}
-                  className="w-full h-10 text-[#a1a1aa] hover:text-white"
+                  className="w-full h-10 text-fg-3 hover:text-fg"
                 >
                   Back to Dashboard
                 </Button>
@@ -187,7 +187,7 @@ function PaymentSuccess() {
         </div>
 
         {/* Footer note */}
-        <p className="text-center text-xs text-[#52525b] mt-6">
+        <p className="text-center text-xs text-fg-4/70 mt-6">
           If your credits are not updated yet, please wait a moment and refresh the credits page.
           The system will automatically apply successful payments.
         </p>

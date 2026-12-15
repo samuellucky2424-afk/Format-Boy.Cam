@@ -1,13 +1,15 @@
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { useUI } from '@/context/UIContext';
+import { ThemeToggle } from './ThemeToggle';
 
 export default function Layout() {
   const { sidebarOpen } = useUI();
 
   return (
-    <div className="flex min-h-screen bg-[#09090b] overflow-x-hidden">
+    <div className="flex min-h-screen bg-transparent overflow-x-hidden">
       <Sidebar />
+      <ThemeToggle className="fixed top-5 right-5 z-50" />
       <main 
         className={`flex-1 transition-all duration-300 ease-in-out ${
           sidebarOpen ? 'lg:pl-56' : 'pl-0'
