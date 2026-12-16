@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Loader2, X, Copy, CheckCircle2 } from 'lucide-react';
+import { Loader2, X, Copy, CheckCircle2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { getApiUrl } from '@/lib/api-client';
+import { apiFetch, getApiUrl } from '@/lib/api-client';
 import { submitWithCheckoutSession } from '@/lib/checkout-session';
 import { accessLabel, formatPlanPrice } from '@/lib/access-plans';
 
@@ -32,6 +32,40 @@ interface PaymentMethod {
   updated_at?: string | null;
 }
 
+// Last good list, shared by every open of the modal (website and desktop).
+// Shown instantly on the next open while a fresh copy loads in the background.
+let cachedPaymentMethods: PaymentMethod[] | null = null;
+
+async function loadPaymentMethods(signal: AbortSignal): Promise<PaymentMethod[]> {
+  let lastError: unknown = null;
+  // apiFetch retries network errors/timeouts; also retry server errors (cold starts).
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await apiFetch('/payment-methods', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal,
+        timeoutMs: 12_000,
+        retries: 2,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && Array.isArray(result.paymentMethods)) {
+        const methods = (result.paymentMethods as PaymentMethod[]).filter((method) => method?.id && method.wallet_address);
+        cachedPaymentMethods = methods;
+        return methods;
+      }
+      lastError = new Error(result.error || `HTTP ${response.status}`);
+      if (response.status < 500) break;
+    } catch (error) {
+      // Network errors and timeouts were already retried inside apiFetch.
+      throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+  }
+  throw lastError ?? new Error('Could not load payment details.');
+}
+
 export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModalProps) {
   const { user } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -40,6 +74,8 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string | null>(null);
   const [isLoadingMethod, setIsLoadingMethod] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const paymentMethod =
     paymentMethods.find((method) => method.id === selectedPaymentMethodId) || null;
 
@@ -47,35 +83,27 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
     if (!isOpen) return;
 
     const controller = new AbortController();
-    setIsLoadingMethod(true);
-    setPaymentMethods([]);
-    setSelectedPaymentMethodId(null);
+    const cached = cachedPaymentMethods;
+    setLoadError(false);
     setCopied(false);
+    // Show the last known wallets immediately; refresh in the background.
+    setPaymentMethods(cached ?? []);
+    setSelectedPaymentMethodId((current) =>
+      cached?.some((method) => method.id === current) ? current : cached?.[0]?.id ?? null);
+    setIsLoadingMethod(!cached || cached.length === 0);
 
-    void fetch(getApiUrl('/payment-methods'), {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(result.error || 'Could not load payment details.');
-        }
-        return (result.paymentMethods || []) as PaymentMethod[];
-      })
+    void loadPaymentMethods(controller.signal)
       .then((methods) => {
         if (controller.signal.aborted) return;
         setPaymentMethods(methods);
-        setSelectedPaymentMethodId(methods[0]?.id || null);
+        setSelectedPaymentMethodId((current) =>
+          methods.some((method) => method.id === current) ? current : methods[0]?.id ?? null);
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
         console.error('Failed to load payment methods:', error);
-        toast.error('Payment details are currently unavailable.');
-        setPaymentMethods([]);
-        setSelectedPaymentMethodId(null);
+        // Keep showing cached wallets if we have them; otherwise offer a retry.
+        if (!cached || cached.length === 0) setLoadError(true);
       })
       .finally(() => {
         if (controller.signal.aborted) return;
@@ -83,7 +111,7 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
       });
 
     return () => controller.abort();
-  }, [isOpen]);
+  }, [isOpen, reloadKey]);
 
   if (!isOpen || !plan || !user) return null;
 
@@ -164,7 +192,9 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
             ? `Send ${paymentMethod.crypto_currency} on ${paymentMethod.network} to the address below.`
             : isLoadingMethod
               ? 'Loading payment details...'
-              : 'No active payment methods are available.'}
+              : loadError
+                ? 'Payment details could not be loaded. Check your connection and try again.'
+                : 'No active payment methods are available.'}
         </p>
 
         <div className="bg-glass/60 border border-line/10 rounded-xl p-4 mb-6">
@@ -250,13 +280,25 @@ export function CryptoPaymentModal({ isOpen, onClose, plan }: CryptoPaymentModal
               </div>
               <div className="flex items-center gap-2">
                 <code className="text-sm text-fg font-mono flex-1 break-all bg-black/50 p-2 rounded-lg border border-line/15">
-                  {isLoadingMethod ? 'Loading...' : paymentMethod?.wallet_address || 'No active payment method configured'}
+                  {isLoadingMethod
+                    ? 'Loading...'
+                    : paymentMethod?.wallet_address || (loadError ? 'Could not load the wallet address' : 'No active payment method configured')}
                 </code>
                 <Button variant="outline" size="icon" onClick={handleCopy} className="shrink-0 h-10 w-10 bg-glass-2/[0.08] border-line/15 hover:bg-glass-2/[0.08]">
-                  {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-fg" />}
+                  {copied ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-zinc-900" />}
                 </Button>
               </div>
             </div>
+
+            {loadError && !paymentMethod && (
+              <Button
+                type="button"
+                onClick={() => setReloadKey((key) => key + 1)}
+                className="mb-4 w-full gap-2"
+              >
+                <RefreshCw className="h-4 w-4" /> Retry loading wallet
+              </Button>
+            )}
 
             {paymentMethod?.instructions && (
               <p className="text-xs text-fg-3 mb-4">{paymentMethod.instructions}</p>
