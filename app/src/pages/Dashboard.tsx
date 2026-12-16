@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, Play, Square, Zap, Monitor, Plus, Coins, Minus, X, Settings, Eye, EyeOff, Camera } from 'lucide-react';
+import { Upload, Play, Square, Zap, Monitor, Plus, Coins, Minus, X, Settings, Camera } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
@@ -17,8 +17,6 @@ import { MixedModeButton, type MixedScene } from '@/components/MixedModeButton';
 import { prepareReferenceImage } from '@/lib/reference-image';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
-const PREVIEW_WINDOW_NAME = 'format-boy-preview';
-const PREVIEW_WINDOW_FEATURES = 'popup=yes,width=1280,height=720,minWidth=640,minHeight=360,resizable=yes,scrollbars=no';
 // Camera capture sent to Vidu S3; the selected quality sets the output resolution.
 const LIVE_CAPTURE_WIDTH = 1280;
 const LIVE_CAPTURE_HEIGHT = 720;
@@ -92,8 +90,6 @@ function Dashboard() {
   const isStopping = phase === 'stopping';
   const stopPending = phase === 'stop-pending';
   const mountedRef = useRef(true);
-  const [isObsMode, setIsObsMode] = useState(false);
-  const [isGhostMode, setIsGhostMode] = useState(false);
   const [uploadedImage, setUploadedImage] = useState<File | null>(null);
   const uploadedImageRef = useRef<File | null>(null);
   const [uploadedImagePreview, setUploadedImagePreview] = useState<string | null>(null);
@@ -121,80 +117,8 @@ function Dashboard() {
   const webcamStreamRef = useRef<MediaStream | null>(null);
   const virtualCameraRef = useRef<VirtualCameraService | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const previewWindowRef = useRef<Window | null>(null);
 
   const POLLING_INTERVAL = 1000;
-
-  const getPreviewUrl = useCallback(() => {
-    const previewUrl = new URL(window.location.href);
-    previewUrl.hash = '/preview';
-    return previewUrl.toString();
-  }, []);
-
-  const closeObsPreviewWindow = useCallback((updateState = true) => {
-    const previewWindow = previewWindowRef.current;
-
-    if (previewWindow && !previewWindow.closed) {
-      previewWindow.close();
-    }
-
-    previewWindowRef.current = null;
-
-    if (updateState) {
-      setIsObsMode(false);
-    }
-  }, []);
-
-  const openObsPreviewWindow = useCallback(() => {
-    const existingWindow = previewWindowRef.current;
-
-    if (existingWindow && !existingWindow.closed) {
-      existingWindow.focus();
-      setIsObsMode(true);
-      return;
-    }
-
-    const previewWindow = window.open(
-      getPreviewUrl(),
-      PREVIEW_WINDOW_NAME,
-      PREVIEW_WINDOW_FEATURES
-    );
-
-    if (!previewWindow) {
-      toast.error('Could not open the OBS preview window.');
-      return;
-    }
-
-    previewWindowRef.current = previewWindow;
-    previewWindow.focus();
-    setIsObsMode(true);
-    toast.success('OBS can now capture the "CALL ME preview" window.');
-  }, [getPreviewUrl]);
-
-  const handleObsPreviewToggle = useCallback(() => {
-    if (previewWindowRef.current && !previewWindowRef.current.closed) {
-      closeObsPreviewWindow();
-      return;
-    }
-
-    openObsPreviewWindow();
-  }, [closeObsPreviewWindow, openObsPreviewWindow]);
-
-  const handleGhostModeToggle = useCallback(() => {
-    const newValue = !isGhostMode;
-    setIsGhostMode(newValue);
-    
-    if (typeof window.require !== 'undefined') {
-      const { ipcRenderer } = window.require('electron');
-      ipcRenderer.send('toggle-capture-protection', { isProtected: newValue });
-      
-      if (newValue) {
-        toast.success("Ghost Mode ON: App is now invisible to OBS Display Capture");
-      } else {
-        toast.info("Ghost Mode OFF: App is visible again");
-      }
-    }
-  }, [isGhostMode]);
 
   const handleWindowControl = (action: 'minimize' | 'maximize' | 'close') => {
     if (typeof window.require !== 'undefined') {
@@ -236,34 +160,12 @@ function Dashboard() {
       });
       webcamStreamRef.current?.getTracks().forEach((track) => track.stop());
       stopVirtualCamera();
-      closeObsPreviewWindow(false);
     };
-  }, [closeObsPreviewWindow, stopVirtualCamera, user?.id]);
+  }, [stopVirtualCamera, user?.id]);
 
   useEffect(() => {
     setSessionStatus(isStreaming ? 'LIVE' : 'IDLE');
   }, [isStreaming, setSessionStatus]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isObsMode) {
-        closeObsPreviewWindow();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeObsPreviewWindow, isObsMode]);
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      if (previewWindowRef.current && previewWindowRef.current.closed) {
-        previewWindowRef.current = null;
-        setIsObsMode(false);
-      }
-    }, 500);
-
-    return () => window.clearInterval(intervalId);
-  }, []);
 
   useEffect(() => {
     const mediaDevices = navigator.mediaDevices;
@@ -862,27 +764,6 @@ function Dashboard() {
             </div>
 
 
-            <button 
-              onClick={handleObsPreviewToggle}
-              title={isObsMode ? 'Close OBS preview' : 'Open OBS preview'}
-              className={`btn-white h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-lg ml-1 ${
-                isObsMode ? '!text-emerald-600 ring-2 ring-emerald-500/60' : ''
-              }`}
-            >
-              <Monitor className="w-3.5 h-3.5 opacity-80" />
-              <span className="hidden font-medium text-[13px] min-[1200px]:inline">{isObsMode ? 'OBS Preview On' : 'OBS Preview'}</span>
-            </button>
-
-             <button 
-               onClick={handleGhostModeToggle}
-               title={isGhostMode ? "Make app visible to OBS again" : "Hide app from OBS Screen Capture"}
-               className={`btn-white h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-lg ml-1 ${
-                 isGhostMode ? '!text-red-600 ring-2 ring-red-500/60' : ''
-               }`}
-             >
-               {isGhostMode ? <EyeOff className="w-3.5 h-3.5 opacity-80" /> : <Eye className="w-3.5 h-3.5 opacity-80" />}
-               <span className="hidden font-medium text-[13px] min-[1200px]:inline">{isGhostMode ? 'Ghost Mode On' : 'Ghost Mode'}</span>
-              </button>
 
              <span className="mx-1 h-5 w-px shrink-0 bg-line/15" />
              <button
