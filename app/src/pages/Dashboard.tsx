@@ -11,8 +11,9 @@ import { isFiniteNumber } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import { liveSession, liveDiagnostic, liveErrorMessage } from '@/lib/live-session';
 import { connectViduLive, type ViduSessionCredentials } from '@/lib/vidu-live';
-import { editingFor, fileToDataUrl } from '@/lib/vidu-input';
-import { LIVE_MODELS, loadLiveModel, saveLiveModel, type LiveModelId } from '@/lib/live-models';
+import { buildMixedEditing, editingFor, fileToDataUrl, sceneIsComplete } from '@/lib/vidu-input';
+import type { ViduEditing } from '@/lib/vidu-live';
+import { MixedModeButton, type MixedScene } from '@/components/MixedModeButton';
 import { prepareReferenceImage } from '@/lib/reference-image';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
@@ -95,12 +96,24 @@ function Dashboard() {
   const [isGhostMode, setIsGhostMode] = useState(false);
   const [uploadedImage, setUploadedImage] = useState<File | null>(null);
   const uploadedImageRef = useRef<File | null>(null);
+  const [uploadedImagePreview, setUploadedImagePreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!uploadedImage) { setUploadedImagePreview(null); return; }
+    const url = URL.createObjectURL(uploadedImage);
+    setUploadedImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [uploadedImage]);
   const imageSelectionRef = useRef(0);
   const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
   const [cameraDiscoveryMessage, setCameraDiscoveryMessage] = useState('Finding cameras...');
-  const [liveModel, setLiveModel] = useState<LiveModelId>(() => loadLiveModel());
-  const uploadedUriRef = useRef<{ file: File; uri: string } | null>(null);
+  // Single effect = character replacement from one photo. Mixed mode = several scenes in one update.
+  const [effectMode, setEffectMode] = useState<'single' | 'mixed'>('single');
+  const effectModeRef = useRef<'single' | 'mixed'>('single');
+  const [mixedScenes, setMixedScenes] = useState<MixedScene[]>([]);
+  const mixedScenesRef = useRef<MixedScene[]>([]);
+  const [sendingMixed, setSendingMixed] = useState(false);
+  const uploadedUrisRef = useRef(new WeakMap<File, string>());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const webcamVideoRef = useRef<HTMLVideoElement>(null);
   const outputVideoRef = useRef<HTMLVideoElement>(null);
@@ -424,14 +437,62 @@ function Dashboard() {
 
   /** Upload once per chosen file; Vidu wants its own `ssupload:` URIs in `images`. */
   const uploadReferenceImage = async (file: File, userId: string) => {
-    if (uploadedUriRef.current?.file === file) return uploadedUriRef.current.uri;
+    const cached = uploadedUrisRef.current.get(file);
+    if (cached) return cached;
     const { dataUrl, width, height } = await fileToDataUrl(file);
     const { uri } = await viduRequest<{ uri: string }>('image', userId, {
       method: 'POST',
       body: JSON.stringify({ userId, image: dataUrl, width, height }),
     });
-    uploadedUriRef.current = { file, uri };
+    uploadedUrisRef.current.set(file, uri);
     return uri;
+  };
+
+  /** The full editing state for the current mode (Vidu replaces, never merges). */
+  const currentEditing = async (userId: string): Promise<ViduEditing> => {
+    if (effectModeRef.current === 'mixed') {
+      const scenes = mixedScenesRef.current.filter((scene) =>
+        sceneIsComplete({ kind: scene.kind, text: scene.text, hasImage: Boolean(scene.image) }));
+      if (scenes.length > 0) {
+        const inputs = [];
+        for (const scene of scenes) {
+          inputs.push({ kind: scene.kind, text: scene.text, imageUri: scene.image ? await uploadReferenceImage(scene.image, userId) : null });
+        }
+        return buildMixedEditing(inputs);
+      }
+    }
+    const image = uploadedImageRef.current;
+    return editingFor(image ? await uploadReferenceImage(image, userId) : null);
+  };
+
+  const selectEffectMode = (mode: 'single' | 'mixed') => {
+    effectModeRef.current = mode;
+    setEffectMode(mode);
+  };
+
+  const updateMixedScenes = (scenes: MixedScene[]) => {
+    mixedScenesRef.current = scenes;
+    setMixedScenes(scenes);
+  };
+
+  const sendMixedScenes = async () => {
+    selectEffectMode('mixed');
+    const session = liveSession.session;
+    if (!session || !user?.id) {
+      toast.success('Mixed scenes saved. They apply when you press Start.');
+      return;
+    }
+    setSendingMixed(true);
+    try {
+      await session.update(await currentEditing(user.id));
+      toast.success('Mixed scenes applied.');
+    } catch (err) {
+      emitElectronLog('error', '[Live] Mixed update failed', liveDiagnostic(err));
+      toast.error(liveErrorMessage(err));
+      throw err;
+    } finally {
+      if (mountedRef.current) setSendingMixed(false);
+    }
   };
 
   const connectToVidu = async (stream: MediaStream, userId: string) => {
@@ -442,12 +503,13 @@ function Dashboard() {
 
     // 1. Reference image (if any) → Vidu upload URI, then create the live on our server.
     const initialImage = uploadedImageRef.current;
-    const initialUri = initialImage ? await uploadReferenceImage(initialImage, userId) : null;
+    const initialMode = effectModeRef.current;
+    const initialScenes = mixedScenesRef.current;
+    const editing = await currentEditing(userId);
     if (liveSession.cancelled) return;
-    const editing = editingFor(initialUri);
     const creds = await viduRequest<ViduSessionCredentials>('create', userId, {
       method: 'POST',
-      body: JSON.stringify({ userId, ...editing, resolution: LIVE_MODELS[liveModel].resolution }),
+      body: JSON.stringify({ userId, ...editing, resolution: '720p' }),
     });
     if (liveSession.cancelled) return;
     liveSessionIdRef.current = creds.live_id;
@@ -498,9 +560,9 @@ function Dashboard() {
     void video.play().catch(() => {});
 
     // An image chosen while connecting is applied now (full replacement update).
-    const latest = uploadedImageRef.current;
-    if (latest && latest !== initialImage) {
-      await session.update(editingFor(await uploadReferenceImage(latest, userId)));
+    if (uploadedImageRef.current !== initialImage || effectModeRef.current !== initialMode ||
+        mixedScenesRef.current !== initialScenes) {
+      await session.update(await currentEditing(userId));
     }
     if (!liveSession.cancelled) startVirtualCamera(video);
   };
@@ -597,7 +659,7 @@ function Dashboard() {
       };
       pollIntervalRef.current = setInterval(() => { void poll(); }, POLLING_INTERVAL);
       void poll();
-      toast.success(`Live at ${LIVE_MODELS[liveModel].label}`);
+      toast.success('Live video connected');
     } catch (error) {
       const message = liveErrorMessage(error);
       emitElectronLog('error', '[Live] Start failed', liveDiagnostic(error));
@@ -638,7 +700,7 @@ function Dashboard() {
     const session = liveSession.session;
     if (!session || !user?.id) return;
     try {
-      toast.info('Applying reference image...');
+      toast.info('Applying character...');
       const uri = await uploadReferenceImage(image, user.id);
       await session.update(editingFor(uri));
       toast.success('Reference image applied.');
@@ -653,6 +715,7 @@ function Dashboard() {
     e.target.value = '';
     if (!file) return;
     const selection = ++imageSelectionRef.current;
+    selectEffectMode('single');
     uploadedImageRef.current = file;
     setUploadedImage(file);
     let prepared = file;
@@ -798,24 +861,6 @@ function Dashboard() {
               </select>
             </div>
 
-            <label className="btn-white ml-1 flex h-[34px] shrink-0 items-center rounded-lg px-2">
-              <span className="sr-only">Quality</span>
-              <select
-                aria-label="Output quality"
-                value={liveModel}
-                disabled={phase !== 'idle'}
-                title={phase === 'idle' ? 'Choose output quality' : 'Stop the session to change quality'}
-                onChange={(event) => {
-                  const next: LiveModelId = event.target.value === 'm2' ? 'm2' : 'm1';
-                  setLiveModel(next);
-                  saveLiveModel(next);
-                }}
-                className="h-full cursor-pointer bg-transparent text-[12px] text-zinc-900 focus:outline-none disabled:cursor-not-allowed disabled:text-zinc-400"
-              >
-                <option value="m1">{LIVE_MODELS.m1.label}</option>
-                <option value="m2">{LIVE_MODELS.m2.label}</option>
-              </select>
-            </label>
 
             <button 
               onClick={handleObsPreviewToggle}
@@ -839,14 +884,40 @@ function Dashboard() {
                <span className="hidden font-medium text-[13px] min-[1200px]:inline">{isGhostMode ? 'Ghost Mode On' : 'Ghost Mode'}</span>
               </button>
 
-             <button 
-               onClick={() => fileInputRef.current?.click()}
-               title={uploadedImage ? `Change reference image: ${uploadedImage.name}` : 'Upload image'}
-               className="btn-white h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-lg ml-1"
+             <span className="mx-1 h-5 w-px shrink-0 bg-line/15" />
+             <button
+               type="button"
+               onClick={() => {
+                 const wasMixed = effectModeRef.current === 'mixed';
+                 selectEffectMode('single');
+                 if (wasMixed && uploadedImageRef.current && liveSession.session) {
+                   void applyTransformation(uploadedImageRef.current);
+                 } else {
+                   fileInputRef.current?.click();
+                 }
+               }}
+               title={uploadedImage ? `Single effect: character swap (${uploadedImage.name}). Click to change.` : 'Single effect: upload a character photo'}
+               className={`btn-white h-[34px] shrink-0 px-3 flex items-center gap-2 rounded-lg ml-1 ${
+                 effectMode === 'single' ? 'ring-2 ring-violet-500/70' : ''
+               }`}
              >
-               <Upload className="w-3.5 h-3.5 opacity-80" />
-               <span className="hidden font-medium text-[13px] min-[1200px]:inline">{uploadedImage ? 'Change Image' : 'Upload Image'}</span>
+               {uploadedImage ? (
+                 <img src={uploadedImagePreview ?? undefined} alt="" className="h-5 w-5 rounded-full object-cover" />
+               ) : (
+                 <Upload className="w-3.5 h-3.5 opacity-80" />
+               )}
+               <span className="font-medium text-[13px]">Single effect</span>
              </button>
+             <MixedModeButton
+               active={effectMode === 'mixed'}
+               scenes={mixedScenes}
+               onScenesChange={updateMixedScenes}
+               onActivate={() => selectEffectMode('mixed')}
+               onSend={sendMixedScenes}
+               prepareImage={prepareReferenceImage}
+               sending={sendingMixed}
+               live={phase === 'live'}
+             />
          </div>
 
          <div className="flex shrink-0 items-center h-full">

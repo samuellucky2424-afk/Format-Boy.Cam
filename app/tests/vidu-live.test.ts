@@ -158,3 +158,31 @@ test('editing state is a full replacement', () => {
   assert.deepEqual(editingFor(null), { prompt: PASSTHROUGH_PROMPT, images: [], enhance: true });
   assert.deepEqual(editingPayload({ prompt: 'a', images: ['1', '2', '3'] }).editing.images, ['1', '2']);
 });
+
+import { buildMixedEditing } from '../src/lib/vidu-input.ts';
+
+test('mixed mode: scenes combine into one prompt with <ImageN> references in image order', () => {
+  const editing = buildMixedEditing([
+    { kind: 'character', text: '', imageUri: 'ssupload:?id=a' },
+    { kind: 'background', text: 'a neon Tokyo street at night', imageUri: null },
+    { kind: 'tryon', text: '', imageUri: 'ssupload:?id=b' },
+    { kind: 'style', text: '', imageUri: null }, // incomplete → skipped
+  ]);
+  assert.deepEqual(editing.images, ['ssupload:?id=a', 'ssupload:?id=b']);
+  assert.match(editing.prompt, /^Apply all of these edits together/);
+  assert.match(editing.prompt, /character in <Image1>/);
+  assert.match(editing.prompt, /background with a neon Tokyo street at night/);
+  assert.match(editing.prompt, /outfit from <Image2>/);
+  assert.doesNotMatch(editing.prompt, /<Image3>/);
+});
+
+test('mixed mode: single scene has no wrapper; limits are enforced', () => {
+  assert.equal(buildMixedEditing([{ kind: 'local', text: 'add sunglasses', imageUri: null }]).prompt, 'add sunglasses.');
+  assert.throws(() => buildMixedEditing([
+    { kind: 'character', text: '', imageUri: 'ssupload:?id=1' },
+    { kind: 'tryon', text: '', imageUri: 'ssupload:?id=2' },
+    { kind: 'background', text: '', imageUri: 'ssupload:?id=3' },
+  ]), { code: 'TOO_MANY_IMAGES' });
+  assert.throws(() => buildMixedEditing([{ kind: 'local', text: '  ', imageUri: 'ssupload:?id=1' }]), { code: 'NO_SCENES' });
+  assert.throws(() => buildMixedEditing([{ kind: 'local', text: 'x'.repeat(9000), imageUri: null }]), { code: 'PROMPT_TOO_LONG' });
+});
