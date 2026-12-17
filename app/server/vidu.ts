@@ -131,6 +131,30 @@ function upstreamCode(result) {
   return code ? String(code) : null;
 }
 
+export function sanitizeTimeline(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 120).map((item) => ({
+    t: Number.isFinite(Number(item?.t)) ? Math.max(0, Math.round(Number(item.t))) : null,
+    e: typeof item?.e === 'string' ? item.e.replace(/[^\w.-]/g, '').slice(0, 40) : '',
+    d: typeof item?.d === 'string' ? item.d.replace(/(token|secret|authorization)[^,}]*/gi, '[redacted]').slice(0, 200) : undefined,
+  })).filter((item) => item.e);
+}
+
+function sanitizeFlatObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out = {};
+  for (const [key, val] of Object.entries(value).slice(0, 12)) {
+    if (!/^\w{1,30}$/.test(key)) continue;
+    if (typeof val === 'number' || typeof val === 'boolean') out[key] = val;
+    else if (typeof val === 'string') out[key] = val.slice(0, 60);
+  }
+  return out;
+}
+
+function sanitizeVersion(value) {
+  return typeof value === 'string' && /^[\w.+-]{1,32}$/.test(value) ? value : null;
+}
+
 export function normalizeRequestedOrigin(value) {
   if (typeof value !== 'string') return '';
   const requested = value.trim();
@@ -257,7 +281,7 @@ export default async function handler(req, res, options = {}) {
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   const expectedMethod = op === 'status' ? 'GET' : 'POST';
-  if (!['create', 'image', 'status'].includes(op)) return reply(404, { error: 'Unknown live video action.', code: 'UNKNOWN_ACTION' });
+  if (!['create', 'image', 'status', 'diag'].includes(op)) return reply(404, { error: 'Unknown live video action.', code: 'UNKNOWN_ACTION' });
   if (req.method !== expectedMethod) return reply(405, { error: 'Method not allowed', code: 'METHOD_NOT_ALLOWED' });
   if (op !== 'status' && (req.body == null || typeof req.body !== 'object' || Array.isArray(req.body))) {
     return reply(400, { error: 'Send a JSON object.', code: 'INVALID_SESSION_REQUEST' });
@@ -313,11 +337,23 @@ export default async function handler(req, res, options = {}) {
       if (!response.ok) {
         return reply(response.status === 404 ? 404 : 502, { error: 'Could not read the live session.', code: upstreamCode(result) || 'VIDU_STATUS_FAILED' });
       }
-      return reply(200, liveStatusFields(result));
+      const fields = liveStatusFields(result);
+      console.info('[vidu-status]', fields);
+      return reply(200, fields);
+    }
+
+    // ── diag ── client-side timeline of a session, written to the server log for support.
+    if (op === 'diag') {
+      const timeline = sanitizeTimeline(req.body.timeline);
+      const liveId = typeof req.body.liveId === 'string' && LIVE_ID.test(req.body.liveId) ? req.body.liveId : null;
+      const outcome = typeof req.body.outcome === 'string' && CODE.test(req.body.outcome) ? req.body.outcome : 'unknown';
+      const video = sanitizeFlatObject(req.body.video);
+      console.info('[vidu-diag]', JSON.stringify({ userId, liveId, outcome, app: sanitizeVersion(req.body.app), video, timeline }));
+      return reply(200, { ok: true });
     }
 
     // create and image both require a running app session (billing starts there).
-    if (!activeSession) return reply(409, { error: 'Start an app session before requesting live video.', code: 'APP_SESSION_REQUIRED' });
+    if (!activeSession && op !== 'diag') return reply(409, { error: 'Start an app session before requesting live video.', code: 'APP_SESSION_REQUIRED' });
 
     // ── image ──
     if (op === 'image') {
@@ -389,6 +425,7 @@ export default async function handler(req, res, options = {}) {
       .eq('status', 'active');
     if (activationError) return reply(500, { error: 'Could not prepare the realtime session.', code: 'SESSION_ACTIVATION_FAILED' });
 
+    console.info('[vidu-create]', { liveId: session.live_id, resolution: session.resolution, images: images.length });
     return reply(201, session);
   } catch (error) {
     console.error('Vidu route error:', error?.name || 'Error');

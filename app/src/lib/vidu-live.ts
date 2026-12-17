@@ -311,10 +311,16 @@ export interface RtcMedia {
   leave(): Promise<void>;
 }
 
+export type DiagEvent = { t: number; e: string; d?: string };
+
 export interface RtcOptions {
   creds: ViduSessionCredentials;
   output: HTMLVideoElement;
   cameraDeviceId?: string;
+  /** The app's own camera track (1280x720). Handed to the SDK so it sends this exact feed. */
+  cameraTrack?: MediaStreamTrack;
+  /** Diagnostic timeline hook (no secrets). */
+  onEvent?: (name: string, detail?: unknown) => void;
   width: number;
   height: number;
   frameRate: number;
@@ -350,9 +356,20 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
     engine.setRemoteViewConfig(output, uid, sdk.AliRtcVideoTrack.AliRtcVideoTrackCamera);
   };
 
-  engine.on('remoteTrackAvailableNotify', (uid: string, _audio: unknown, videoTrack: number) => attachRender(uid, videoTrack));
-  engine.on('bye', (code: number) => { if (!left) options.onDisconnected?.(`RTC_BYE_${code}`); });
-  engine.on('connectionStatusChange', (status: number) => {
+  const ev = options.onEvent ?? (() => {});
+  const role = (uid: string) => (uid === creds.render_uid ? 'render' : uid === creds.rtc.user_id ? 'self' : 'other');
+  engine.on('remoteTrackAvailableNotify', (uid: string, audioTrack: number, videoTrack: number) => {
+    ev('remote_track', { who: role(uid), audioTrack, videoTrack });
+    attachRender(uid, videoTrack);
+  });
+  engine.on('remoteUserOnLineNotify', (uid: string) => ev('remote_online', { who: role(uid) }));
+  engine.on('remoteUserOffLineNotify', (uid: string, reason: unknown) => ev('remote_offline', { who: role(uid), reason }));
+  engine.on('videoPublishStateChanged', (oldState: number, newState: number) => ev('publish_state', { from: oldState, to: newState }));
+  engine.on('videoSubscribeStateChanged', (uid: string, oldState: number, newState: number) =>
+    ev('subscribe_state', { who: role(uid), from: oldState, to: newState }));
+  engine.on('bye', (code: number) => { ev('bye', { code }); if (!left) options.onDisconnected?.(`RTC_BYE_${code}`); });
+  engine.on('connectionStatusChange', (status: number, reason: unknown) => {
+    ev('connection', { status, reason });
     if (!left && status === sdk.AliRtcConnectionStatus.AliRtcConnectionStatusFailed) options.onDisconnected?.('RTC_CONNECTION_FAILED');
   });
   engine.on('authInfoWillExpire', () => { /* Sessions are shorter than the token lifetime. */ });
@@ -379,13 +396,22 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
         throw viduError(name === 'NotReadableError' ? 'CAMERA_IN_USE' : 'CAMERA_START_FAILED', (error as Error)?.message ?? '');
       }
       if (!engine.isCameraOn()) throw viduError('CAMERA_START_FAILED', 'camera did not open');
-      // startPreview opens the default camera; move to the one picked in the app.
-      if (options.cameraDeviceId && engine.getCurrentCameraDeviceId() !== options.cameraDeviceId) {
-        try {
+      ev('camera_on', { sdkDevice: engine.getCurrentCameraDeviceId() === options.cameraDeviceId ? 'selected' : 'other' });
+      // startPreview opens the default camera at the browser's default size (often 640x480)
+      // and ignores the capture config. Hand the SDK the app's own 1280x720 track instead,
+      // which is also the camera picked in the app.
+      const track = options.cameraTrack;
+      try {
+        if (track && track.readyState === 'live') {
+          await engine.switchCamera(options.cameraDeviceId, track as MediaStreamVideoTrack);
+          const settings = track.getSettings();
+          ev('camera_track', { width: settings.width, height: settings.height, fps: settings.frameRate });
+        } else if (options.cameraDeviceId && engine.getCurrentCameraDeviceId() !== options.cameraDeviceId) {
           await engine.switchCamera(options.cameraDeviceId);
-        } catch {
-          /* keep the default camera rather than failing the session */
+          ev('camera_switched', {});
         }
+      } catch (error) {
+        ev('camera_switch_failed', { message: String((error as Error)?.message ?? '').slice(0, 120) });
       }
       await engine.publishLocalVideoStream(true);
       if (creds.rtc.token_expire_at && creds.rtc.token_expire_at * 1000 < Date.now()) {
@@ -413,8 +439,10 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
         try {
           await attempt();
           joined = true;
+          ev('joined', { form: attempts.indexOf(attempt) === 0 ? 'preferred' : 'fallback' });
           break;
         } catch (error) {
+          ev('join_failed', { code: (error as { code?: unknown })?.code });
           firstError ??= error;
           try { await engine.leaveChannel(); } catch { /* not joined */ }
         }
@@ -425,6 +453,7 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
         while (!engine.isLocalVideoStreamPublished() && Date.now() < deadline) {
           await new Promise((r) => setTimeout(r, 200));
         }
+        ev('published', { cameraOn: engine.isCameraOn(), published: engine.isLocalVideoStreamPublished() });
         if (!engine.isCameraOn() || !engine.isLocalVideoStreamPublished()) {
           throw viduError('CAMERA_NOT_PUBLISHED', 'camera video was not sent to the live room');
         }
@@ -451,6 +480,7 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
 
 export interface ViduLiveSession {
   liveId: string;
+  timeline: () => DiagEvent[];
   update(editing: ViduEditing): Promise<void>;
   disconnect(): Promise<void>;
 }
@@ -462,11 +492,22 @@ export async function connectViduLive(options: RtcOptions & {
 }): Promise<ViduLiveSession> {
   let disconnected = false;
   let media: RtcMedia | null = null;
+  const started = Date.now();
+  const events: DiagEvent[] = [];
+  const record = (name: string, detail?: unknown) => {
+    if (events.length >= 120) return;
+    let d: string | undefined;
+    try { d = detail === undefined ? undefined : JSON.stringify(detail).slice(0, 200); } catch { d = undefined; }
+    events.push({ t: Date.now() - started, e: name.slice(0, 40), d });
+    options.onEvent?.(name, detail);
+  };
   const ended = (reason: string) => {
     if (disconnected) return;
     options.onEnded?.(reason);
   };
-  const control = new ViduControlChannel(options.creds, { onEnded: ended }, options.createSocket);
+  const control = new ViduControlChannel(options.creds, {
+    onEnded: (reason) => { record('ended', { reason }); ended(reason); },
+  }, options.createSocket);
   const disconnect = async () => {
     if (disconnected) return;
     disconnected = true;
@@ -475,16 +516,26 @@ export async function connectViduLive(options: RtcOptions & {
     await media?.leave();
   };
   try {
+    record('ws_connecting');
     await control.connect();
-    media = await (options.createMedia ?? createAliRtcMedia)({ ...options, onDisconnected: ended });
+    record('ws_ready');
+    media = await (options.createMedia ?? createAliRtcMedia)({
+      ...options,
+      onEvent: record,
+      onDisconnected: (reason) => { record('rtc_disconnected', { reason }); ended(reason); },
+    });
     await media.join();
+    record('rtc_ready');
   } catch (error) {
+    record('start_failed', { code: (error as { code?: unknown })?.code });
     await disconnect();
+    if (error && typeof error === 'object') Object.assign(error, { timeline: events.slice() });
     throw error;
   }
   return {
     liveId: options.creds.live_id,
-    update: (editing) => control.update(editing),
+    timeline: () => events.slice(),
+    update: (editing) => { record('update', { images: editing.images?.length ?? 0 }); return control.update(editing); },
     disconnect,
   };
 }

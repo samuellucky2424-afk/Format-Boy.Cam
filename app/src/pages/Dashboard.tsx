@@ -10,7 +10,7 @@ import { VirtualCameraService } from '@/services/VirtualCameraService';
 import { isFiniteNumber } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import { liveSession, liveDiagnostic, liveErrorMessage } from '@/lib/live-session';
-import { connectViduLive, type ViduSessionCredentials } from '@/lib/vidu-live';
+import { connectViduLive, type DiagEvent, type ViduSessionCredentials } from '@/lib/vidu-live';
 import { buildMixedEditing, editingFor, fileToDataUrl, sceneIsComplete } from '@/lib/vidu-input';
 import type { ViduEditing } from '@/lib/vidu-live';
 import { MixedModeButton, type MixedScene } from '@/components/MixedModeButton';
@@ -21,7 +21,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const LIVE_CAPTURE_WIDTH = 1280;
 const LIVE_CAPTURE_HEIGHT = 720;
 const LIVE_CAPTURE_FPS = 30;
-const LIVE_FIRST_FRAME_TIMEOUT_MS = 30_000;
+const LIVE_FIRST_FRAME_TIMEOUT_MS = 60_000;
 
 function isVirtualCameraSource(device: MediaDeviceInfo) {
   const label = device.label.toLowerCase();
@@ -77,7 +77,7 @@ function cameraErrorMessage(name: string) {
   }
 }
 
-async function viduRequest<T>(op: 'create' | 'image' | 'status', userId: string, init?: RequestInit, query: Record<string, string> = {}): Promise<T> {
+async function viduRequest<T>(op: 'create' | 'image' | 'status' | 'diag', userId: string, init?: RequestInit, query: Record<string, string> = {}): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw Object.assign(new Error(), { code: 'APP_LOGIN_REQUIRED', status: 401 });
   const params = new URLSearchParams({ op, userId, ...query });
@@ -133,6 +133,7 @@ function Dashboard() {
   const webcamVideoRef = useRef<HTMLVideoElement>(null);
   const outputVideoRef = useRef<HTMLVideoElement>(null);
   const liveSessionIdRef = useRef<string | null>(null);
+  const liveTimelineRef = useRef<(() => DiagEvent[]) | null>(null);
   const webcamStreamRef = useRef<MediaStream | null>(null);
   const virtualCameraRef = useRef<VirtualCameraService | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -451,15 +452,19 @@ function Dashboard() {
     if (liveSession.cancelled) return;
     liveSessionIdRef.current = creds.live_id;
 
-    // 2+3. Control WebSocket, then RTC. The RTC SDK opens the camera itself,
-    // so release our permission/preview capture first to free the device.
-    const cameraDeviceId = stream.getVideoTracks()[0]?.getSettings().deviceId || selectedCameraId;
-    stream.getTracks().forEach((track) => track.stop());
+    // 2+3. Control WebSocket, then RTC. Our own 1280x720 camera track is handed
+    // to the RTC SDK so Vidu receives exactly this feed (the SDK's own capture
+    // ignores the size settings).
+    const cameraTrack = stream.getVideoTracks()[0];
+    const cameraDeviceId = cameraTrack?.getSettings().deviceId || selectedCameraId;
     if (webcamVideoRef.current) webcamVideoRef.current.srcObject = null;
-    const session = await connectViduLive({
+    let session: Awaited<ReturnType<typeof connectViduLive>>;
+    try {
+      session = await connectViduLive({
       creds,
       output: video,
       cameraDeviceId,
+      cameraTrack,
       width: LIVE_CAPTURE_WIDTH,
       height: LIVE_CAPTURE_HEIGHT,
       frameRate: LIVE_CAPTURE_FPS,
@@ -474,6 +479,10 @@ function Dashboard() {
         void handleStop(false);
       },
     });
+    } catch (error) {
+      sendLiveDiagnostics(userId, creds.live_id, liveDiagnostic(error).code, (error as { timeline?: DiagEvent[] })?.timeline ?? [], video);
+      throw error;
+    }
     liveSession.attach(session);
     if (liveSession.cancelled) return;
 
@@ -489,6 +498,7 @@ function Dashboard() {
           resolve();
         } else if (Date.now() - waitStarted >= LIVE_FIRST_FRAME_TIMEOUT_MS) {
           window.clearInterval(timer);
+          sendLiveDiagnostics(userId, creds.live_id, 'OUTPUT_TIMEOUT', session.timeline(), video);
           reject(Object.assign(new Error(), { code: 'OUTPUT_TIMEOUT' }));
         }
       }, 100);
@@ -501,7 +511,33 @@ function Dashboard() {
         mixedScenesRef.current !== initialScenes) {
       await session.update(await currentEditing(userId));
     }
-    if (!liveSession.cancelled) startVirtualCamera(video);
+    if (!liveSession.cancelled) {
+      startVirtualCamera(video);
+      liveTimelineRef.current = session.timeline;
+    }
+  };
+
+  /** Send the session's diagnostic timeline to the server log (no secrets). */
+  const sendLiveDiagnostics = (userId: string, liveId: string, outcome: string, timeline: DiagEvent[], video?: HTMLVideoElement | null) => {
+    const stream = video?.srcObject instanceof MediaStream ? video.srcObject : null;
+    const body = {
+      userId,
+      liveId,
+      outcome,
+      app: import.meta.env.VITE_APP_VERSION ?? null,
+      video: video ? {
+        readyState: video.readyState,
+        width: video.videoWidth,
+        height: video.videoHeight,
+        paused: video.paused,
+        hasStream: Boolean(stream),
+        tracks: stream ? stream.getVideoTracks().length : 0,
+        trackState: stream?.getVideoTracks()[0]?.readyState ?? 'none',
+        muted: stream?.getVideoTracks()[0]?.muted ?? null,
+      } : null,
+      timeline,
+    };
+    void viduRequest('diag', userId, { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
   };
 
   /** Provider-side usage, logged for support after a session ends. */
@@ -617,6 +653,11 @@ function Dashboard() {
     stopVirtualCamera();
     stopWebcam();
     const endedLiveId = liveSessionIdRef.current;
+    const timeline = liveTimelineRef.current;
+    liveTimelineRef.current = null;
+    if (endedLiveId && user?.id && timeline) {
+      sendLiveDiagnostics(user.id, endedLiveId, 'STOPPED', timeline(), outputVideoRef.current);
+    }
     try {
       await liveSession.stop();
       toast.dismiss('live-stop-pending');
