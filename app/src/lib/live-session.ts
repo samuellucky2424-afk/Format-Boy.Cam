@@ -128,7 +128,7 @@ export function liveErrorMessage(error: unknown) {
     VIDU_CONCURRENCY_LIMIT: 'Live video is busy right now. Wait a moment and try again.',
     VIDU_UPLOAD_FAILED: 'The reference image could not be uploaded. Try another image.',
     VIDU_MODEL_MISMATCH: 'The live service started the wrong model. Try again.',
-    RTC_JOIN_FAILED: 'Could not join the live video room. Check your network and try again.',
+    RTC_JOIN_FAILED: 'Could not join the live video room. Try again; if it keeps failing, send support this code.',
     RTC_TOKEN_EXPIRED: 'The live video credentials expired before connecting. Try Start again.',
     RTC_CONNECTION_FAILED: 'The live video connection dropped. Start a new session.',
     RTC_PROVIDER_UNSUPPORTED: 'The live video room type is not supported by this app version.',
@@ -167,5 +167,7 @@ export function liveErrorMessage(error: unknown) {
   };
   const known = messages[code] || (status ? statuses[status] : undefined);
   const text = known || safeErrorDetail(error) || 'The live session could not be completed.';
-  return `${text} (${shownCode(code)}${status ? `, HTTP ${status}` : ''})`;
+  const sdkCode = (error as { sdkCode?: unknown } | null)?.sdkCode;
+  const rtc = typeof sdkCode === 'string' && /^[\w-]{1,32}$/.test(sdkCode) ? `, RTC ${sdkCode}` : '';
+  return `${text} (${shownCode(code)}${status ? `, HTTP ${status}` : ''}${rtc})`;
 }

@@ -599,7 +599,7 @@ function Dashboard() {
       toast.success('Live video connected');
     } catch (error) {
       const message = liveErrorMessage(error);
-      emitElectronLog('error', '[Live] Start failed', liveDiagnostic(error));
+      emitElectronLog('error', '[Live] Start failed', { ...liveDiagnostic(error), sdkCode: (error as { sdkCode?: string })?.sdkCode, detail: (error as Error)?.message?.slice(0, 200) });
       if (mountedRef.current) {
         toast.error(message);
       }

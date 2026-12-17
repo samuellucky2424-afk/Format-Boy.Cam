@@ -186,3 +186,12 @@ test('mixed mode: single scene has no wrapper; limits are enforced', () => {
   assert.throws(() => buildMixedEditing([{ kind: 'local', text: '  ', imageUri: 'ssupload:?id=1' }]), { code: 'NO_SCENES' });
   assert.throws(() => buildMixedEditing([{ kind: 'local', text: 'x'.repeat(9000), imageUri: null }]), { code: 'PROMPT_TOO_LONG' });
 });
+
+import { isSingleParameterToken } from '../src/lib/vidu-live.ts';
+
+test('RTC token form detection', () => {
+  const single = btoa(JSON.stringify({ appid: 'a', channelid: 'c', userid: 'u', nonce: '', timestamp: 1, token: 'abc', gslb: ['x'] }));
+  assert.equal(isSingleParameterToken(single), true);
+  assert.equal(isSingleParameterToken('3f6a9c0e1b2d4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c'), false);
+  assert.equal(isSingleParameterToken(''), false);
+});

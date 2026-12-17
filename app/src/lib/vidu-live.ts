@@ -321,6 +321,16 @@ export interface RtcOptions {
   onDisconnected?: (reason: string) => void;
 }
 
+/** True when `token` is Alibaba's base64-encoded JSON join token. */
+export function isSingleParameterToken(token: string) {
+  try {
+    const decoded = JSON.parse(atob(token.replace(/-/g, '+').replace(/_/g, '/')));
+    return Boolean(decoded && typeof decoded === 'object' && (decoded.appid || decoded.appId) && decoded.token);
+  } catch {
+    return false;
+  }
+}
+
 export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> {
   const { creds, output } = options;
   if (creds.rtc.provider && creds.rtc.provider !== 'artc') {
@@ -363,16 +373,40 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
       if (creds.rtc.token_expire_at && creds.rtc.token_expire_at * 1000 < Date.now()) {
         throw viduError('RTC_TOKEN_EXPIRED');
       }
-      try {
-        await engine.joinChannel({
-          appId: creds.rtc.app_id,
-          channelId: creds.rtc.channel_id,
-          userId: creds.rtc.user_id,
-          token: creds.rtc.token,
-          timestamp: creds.rtc.token_expire_at,
-        }, creds.rtc.user_id);
-      } catch (error) {
-        throw viduError('RTC_JOIN_FAILED', (error as Error)?.message ?? '');
+      // Alibaba accepts two token forms: a "single-parameter" token (base64 JSON
+      // that already holds appid/channel/user/nonce/timestamp) passed as a string,
+      // or a signature token passed with the separate fields. Vidu's docs don't
+      // say which one it issues, so detect it and fall back to the other form.
+      const authInfo = {
+        appId: creds.rtc.app_id,
+        channelId: creds.rtc.channel_id,
+        userId: creds.rtc.user_id,
+        token: creds.rtc.token,
+        timestamp: creds.rtc.token_expire_at,
+        nonce: '',
+      };
+      const attempts: Array<() => Promise<void>> = isSingleParameterToken(creds.rtc.token)
+        ? [() => engine.joinChannel(creds.rtc.token, creds.rtc.user_id), () => engine.joinChannel(authInfo, creds.rtc.user_id)]
+        : [() => engine.joinChannel(authInfo, creds.rtc.user_id), () => engine.joinChannel(creds.rtc.token, creds.rtc.user_id)];
+      // Report the error of the form we expected to work (the first attempt).
+      let firstError: unknown = null;
+      let joined = false;
+      for (const attempt of attempts) {
+        try {
+          await attempt();
+          joined = true;
+          break;
+        } catch (error) {
+          firstError ??= error;
+          try { await engine.leaveChannel(); } catch { /* not joined */ }
+        }
+      }
+      if (!joined) {
+        const sdkError = firstError as { code?: unknown; errorCode?: unknown; message?: unknown; reason?: unknown };
+        const sdkCode = sdkError?.code ?? sdkError?.errorCode;
+        throw viduError('RTC_JOIN_FAILED', String(sdkError?.message ?? sdkError?.reason ?? ''), {
+          sdkCode: typeof sdkCode === 'number' || typeof sdkCode === 'string' ? String(sdkCode) : undefined,
+        });
       }
     },
     async leave() {
