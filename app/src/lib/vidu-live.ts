@@ -369,6 +369,24 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
         height: options.height,
         frameRate: options.frameRate,
       });
+      // Open the camera now. Setting the capture config alone does NOT start capture;
+      // without this the room is joined with no video and Vidu edits nothing but
+      // the reference image.
+      try {
+        await engine.startPreview();
+      } catch (error) {
+        const name = (error as { name?: string })?.name;
+        throw viduError(name === 'NotReadableError' ? 'CAMERA_IN_USE' : 'CAMERA_START_FAILED', (error as Error)?.message ?? '');
+      }
+      if (!engine.isCameraOn()) throw viduError('CAMERA_START_FAILED', 'camera did not open');
+      // startPreview opens the default camera; move to the one picked in the app.
+      if (options.cameraDeviceId && engine.getCurrentCameraDeviceId() !== options.cameraDeviceId) {
+        try {
+          await engine.switchCamera(options.cameraDeviceId);
+        } catch {
+          /* keep the default camera rather than failing the session */
+        }
+      }
       await engine.publishLocalVideoStream(true);
       if (creds.rtc.token_expire_at && creds.rtc.token_expire_at * 1000 < Date.now()) {
         throw viduError('RTC_TOKEN_EXPIRED');
@@ -399,6 +417,16 @@ export async function createAliRtcMedia(options: RtcOptions): Promise<RtcMedia> 
         } catch (error) {
           firstError ??= error;
           try { await engine.leaveChannel(); } catch { /* not joined */ }
+        }
+      }
+      if (joined) {
+        // Wait briefly for the camera stream to be published into the room.
+        const deadline = Date.now() + 8000;
+        while (!engine.isLocalVideoStreamPublished() && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        if (!engine.isCameraOn() || !engine.isLocalVideoStreamPublished()) {
+          throw viduError('CAMERA_NOT_PUBLISHED', 'camera video was not sent to the live room');
         }
       }
       if (!joined) {
