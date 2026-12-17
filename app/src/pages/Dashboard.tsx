@@ -58,6 +58,25 @@ async function apiRequest<T>(endpoint: string, options?: RequestInit): Promise<T
   return response.json();
 }
 
+function cameraErrorMessage(name: string) {
+  switch (name) {
+    case 'NotReadableError':
+    case 'TrackStartError':
+    case 'AbortError':
+      return 'Your camera is being used by another app (OBS, Zoom, Teams, a browser tab). Close it and press Start again.';
+    case 'NotAllowedError':
+    case 'PermissionDeniedError':
+    case 'SecurityError':
+      return 'Camera access is blocked. On Windows: Settings → Privacy & security → Camera → turn on camera access and "Let desktop apps access your camera".';
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+    case 'OverconstrainedError':
+      return 'No camera was found. Plug in a camera or pick another one in the camera list.';
+    default:
+      return `The camera could not start (${name}). Try another camera or restart the app.`;
+  }
+}
+
 async function viduRequest<T>(op: 'create' | 'image' | 'status', userId: string, init?: RequestInit, query: Record<string, string> = {}): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw Object.assign(new Error(), { code: 'APP_LOGIN_REQUIRED', status: 401 });
@@ -289,10 +308,24 @@ function Dashboard() {
           return videoConstraints;
         };
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: buildVideoConstraints(),
-          audio: false,
-        });
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: buildVideoConstraints(),
+            audio: false,
+          });
+        } catch (firstError) {
+          // The chosen camera may be unplugged or renamed: fall back to any camera once.
+          const name = (firstError as DOMException)?.name;
+          if (!selectedCameraId || (name !== 'OverconstrainedError' && name !== 'NotFoundError' && name !== 'NotReadableError')) {
+            throw firstError;
+          }
+          emitElectronLog('warn', '[Live] Selected camera failed, trying default camera', { name });
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: LIVE_CAPTURE_WIDTH }, height: { ideal: LIVE_CAPTURE_HEIGHT } },
+            audio: false,
+          });
+        }
 
       const [videoTrack] = stream.getVideoTracks();
       if (videoTrack) {
@@ -321,8 +354,10 @@ function Dashboard() {
       }
       return stream;
     } catch (error) {
+      const name = (error as DOMException)?.name || 'Error';
       console.error('Webcam error:', error);
-      toast.error('Failed to access webcam. Please allow camera permissions.');
+      emitElectronLog('error', '[Live] Camera failed', { name, message: (error as Error)?.message });
+      toast.error(cameraErrorMessage(name), { duration: 8000 });
       return null;
     }
   };

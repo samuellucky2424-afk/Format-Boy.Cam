@@ -132,20 +132,29 @@
     color: #0a0a0a !important;
     border: 1px solid rgba(15, 23, 42, 0.08) !important;
     box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.08),
-      0 6px 16px -6px rgba(0, 0, 0, 0.35);
+      0 1px 2px rgba(15, 23, 42, 0.12),
+      0 4px 10px -2px rgba(15, 23, 42, 0.18),
+      0 12px 24px -8px rgba(15, 23, 42, 0.35);
     transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
   }
   .btn-white:hover:not(:disabled) {
     background-color: #f4f4f5 !important;
     transform: translateY(-1px);
     box-shadow:
-      0 2px 4px rgba(0, 0, 0, 0.1),
-      0 10px 22px -8px rgba(0, 0, 0, 0.4);
+      0 2px 4px rgba(15, 23, 42, 0.14),
+      0 6px 14px -2px rgba(15, 23, 42, 0.22),
+      0 16px 30px -8px rgba(15, 23, 42, 0.42);
   }
   .btn-white:active:not(:disabled) {
     transform: translateY(0);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  }
+  /* Darker surroundings need a stronger shadow to read the same. */
+  .dark .btn-white {
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.4),
+      0 4px 10px -2px rgba(0, 0, 0, 0.45),
+      0 12px 24px -8px rgba(0, 0, 0, 0.6);
   }
   .btn-white:disabled {
     opacity: 0.55;

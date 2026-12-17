@@ -90,7 +90,7 @@ function App() {
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
-              <Toaster />
+              <Toaster position="top-center" offset={48} />
               <UpdateModal />
             </AppProvider>
           </UIProvider>
